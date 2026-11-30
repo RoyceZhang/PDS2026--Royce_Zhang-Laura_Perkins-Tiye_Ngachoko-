@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from clean_arcos import reconcile
-from pipeline_utils import ROOT, RACES, check_keys, read_metadata, read_table
+from pipeline_utils import CONTROL_STATES, ROOT, RACES, STATES, check_keys, read_metadata, read_table
 
 
 def validate(directory, report_path):
@@ -15,16 +15,23 @@ def validate(directory, report_path):
     drug = read_table(directory / "arcos_county_year_drug.parquet")
     panel = read_table(directory / "merged_county_year.parquet")
     d1 = read_table(directory / "merged_county_year_unintentional.parquet")
+    pep = read_table(directory / "pep_county_race_2006_2015.parquet")
     metadata = read_metadata(directory / "arcos_county_year.parquet")
     if metadata.get("scope") != "full_input" or metadata.get("buyer_scope") != "patient-facing":
         raise ValueError("A full-input patient-facing ARCOS dataset is required.")
     check_keys(county)
     check_keys(drug, ("fips", "year", "drug_name"))
+    expected_years = set(range(2006, 2016))
+    if set(county.state) != set(STATES) or not county.groupby("state").year.agg(set).eq(expected_years).all():
+        raise ValueError("ARCOS is missing a configured state or study year.")
     reconcile(drug, county)
+    keys = ["fips", "year"]
+    roster = pep.rename(columns={"county_fips": "fips"})[keys].sort_values(keys).reset_index(drop=True)
     for frame in [panel, d1]:
         check_keys(frame)
-        if len(frame) != 2670 or frame.fips.nunique() != 267:
-            raise ValueError("Unexpected five-state county-year coverage.")
+        if set(frame.state) != set(STATES) or not frame.groupby("fips").year.agg(set).eq(expected_years).all():
+            raise ValueError("Unexpected county-year coverage for the configured states.")
+        pd.testing.assert_frame_equal(frame[keys].sort_values(keys).reset_index(drop=True), roster, check_dtype=False)
         if not frame.population.gt(0).all():
             raise ValueError("Invalid population denominator.")
         for result, expected in [(frame.mme_per_capita, frame.total_mme / frame.population),
@@ -40,11 +47,21 @@ def validate(directory, report_path):
     np.testing.assert_allclose(panel.overdose_deaths, panel[[r + "_overdose_deaths" for r in
                                ["unintentional", "suicide", "homicide", "undetermined"]]].sum(axis=1, min_count=4), equal_nan=True)
     missing = panel.loc[panel.total_mme.isna(), ["state", "county", "year"]]
-    incomplete = panel.loc[panel.total_mme_observed_records.lt(panel.shipment_records), ["county", "year", "shipment_records", "total_mme_observed_records"]]
+    incomplete = panel.loc[panel.total_mme_observed_records.lt(panel.shipment_records)]
+    incomplete_details = "\n".join(
+        f"- {row.county}, {row.state}, {row.year}: {row.total_mme_observed_records:,.0f} of {row.shipment_records:,.0f} records had MME."
+        for row in incomplete.itertuples(index=False)
+    ) or "None."
     coverage = "\n".join(f"| {state} | {g.fips.nunique()} | {len(g)} | {g.total_mme.isna().sum()} | {g.unintentional_overdose_deaths.notna().sum()} |"
                          for state, g in panel.groupby("state"))
     absence = "\n".join(f"- {county_name}, {state}: {', '.join(str(int(y)) for y in group.year)}"
                          for (state, county_name), group in missing.groupby(["state", "county"]))
+    controls = "\n".join(f"- {state}: {', '.join(comparisons)}" for state, comparisons in CONTROL_STATES.items())
+    covariate_gaps = panel.loc[panel.unemployment_rate.isna() | panel.snap_recipients.isna()]
+    covariates = "\n".join(
+        f"- {county_name}, {state}: {', '.join(str(int(y)) for y in group.year)}"
+        for (state, county_name), group in covariate_gaps.groupby(["state", "county"])
+    ) or "None."
     report = f"""# Data quality report
 
 ## Actual datasets
@@ -52,9 +69,11 @@ def validate(directory, report_path):
 - Both merged panels: **{len(panel):,} rows × {len(panel.columns)} columns**.
 - ARCOS county-year table: {len(county):,} rows; county-year-drug table:
   {len(drug):,} rows, {drug.drug_name.nunique()} drugs.
-- Original ARCOS full stream: {metadata.get('source_records', 0):,} records;
-  approximately {metadata.get('elapsed_seconds', 0) / 60:.1f} minutes. The lean
-  package reuses those real aggregates; it did not repeat the raw ZIP scan.
+- ARCOS full stream: {metadata['source_records']:,} records.
+
+Control states used to build the panel:
+
+{controls}
 
 | State | Counties | Panel rows | Missing shipment totals | D1 observed |
 |---|---:|---:|---:|---:|
@@ -70,6 +89,10 @@ not added to race-alone totals. Missing unemployment rates:
 {panel.unemployment_rate.isna().sum()}; missing SNAP counts:
 {panel.snap_recipients.isna().sum()}.
 
+County-years with unavailable LAUS or SNAP values:
+
+{covariates}
+
 ## Missing and unmatched shipments
 
 Transaction-weighted FIPS match: {metadata['matched_transaction_fraction']:.8%};
@@ -77,16 +100,16 @@ net-MME match: {metadata['matched_net_mme_fraction']:.8%}.
 {metadata.get('unmatched_groups', 0)} unmatched groups represent
 {metadata.get('unmatched_records', 0)} source transactions. Their aggregate
 values are retained in the ARCOS Parquet metadata; no county was guessed.
-The source records lack buyer county names.
 
 County-years without an eligible shipment observation remain NaN:
 {absence}
 
-{len(incomplete)} county-year shipment sum is incomplete. Lee County, FL, 2010
-has one missing transaction MME/base-weight value: its total sums 110,284 of
-110,285 observed transaction records. Observation-count columns retain this
-distinction. Missing dosage units are not replaced with zero or interpreted
-as exhaustive pill counts. No complete-case deletion was performed.
+County-year shipment sums with partially observed MME:
+
+{incomplete_details}
+
+Missing dosage-unit measurements remain missing. Dosage units cover multiple
+forms of medication. The panel retains all PEP county-years.
 
 ## Mortality limitation
 
@@ -102,12 +125,10 @@ opioid-specific. Suppression-related selection remains a modeling concern.
 
 ## Validation scope
 
-Real crosswalk and mortality cleaning were rerun with these lean scripts.
-Both merged panels were rebuilt from the packaged inputs and compared against
-the previous validated 49-column outputs. The lean ARCOS raw-reading path was
-checked on synthetic data, including multiple chunks, negative/missing values,
-recipient filtering, exact county aliases, and sample-file rejection. The real
-ARCOS quantities were reused unchanged from the original full-source run.
+The county roster comes from the Census PEP input. The two merged panels
+reconcile to that roster and cover the same ten years for each county. ARCOS
+shipment records and observed-measurement counts reconcile between the drug
+and county tables.
 
 No raw ZIP, checkpoints, run logs, or external JSON audits are required by the
 submission. Provenance is embedded in Parquet. The data remain subject to the
@@ -126,11 +147,14 @@ def self_test():
     from clean_arcos import process
     from clean_mortality import clean_mortality
     from merge_data import load_arcos
-    from pipeline_utils import write_parquet
+    from pipeline_utils import apply_county_aliases, write_parquet
+
+    aliases = pd.DataFrame({"state": ["MD", "MN", "RI"], "county_key": ["SAINTMARYS", "SAINTLOUIS", "SAINTMARYS"]})
+    assert apply_county_aliases(aliases).county_key.tolist() == ["STMARYS", "STLOUIS", "SAINTMARYS"]
 
     raw = pd.DataFrame({
-        "BUYER_STATE": ["AZ"] * 3 + ["FL"] * 5,
-        "BUYER_COUNTY": ["Apache"] * 3 + ["Saint Johns", "Saint Johns", None, "Saint Johns", "Saint Johns"],
+        "BUYER_STATE": ["RI"] * 3 + ["FL"] * 5,
+        "BUYER_COUNTY": ["Newport"] * 3 + ["Saint Johns", "Saint Johns", None, "Saint Johns", "Saint Johns"],
         "BUYER_BUS_ACT": ["RETAIL PHARMACY"] * 4 + ["DISTRIBUTOR", "PRACTITIONER", "PRACTITIONER", "PRACTITIONER"],
         "TRANSACTION_CODE": ["S"] * 6 + ["R", "S"],
         "DRUG_NAME": ["OXYCODONE", "OXYCODONE", "MORPHINE"] + ["HYDROCODONE"] * 5,
@@ -139,14 +163,14 @@ def self_test():
         "DOSAGE_UNIT": [10, -2, np.nan, 20, 100, 1, 5, 5],
         "CALC_BASE_WT_IN_GM": [0.1, -0.02, np.nan, 0.2, 1, 0.005, 0.05, 0.05],
     })
-    crosswalk = pd.DataFrame({"fips": ["04001", "12109"], "state": ["AZ", "FL"],
-                              "county": ["Apache County", "St. Johns County"], "county_key": ["APACHE", "STJOHNS"]})
-    args = SimpleNamespace(states=["AZ", "FL"], start_year=2006, end_year=2006, date_format="%Y-%m-%d", max_chunks=None)
+    crosswalk = pd.DataFrame({"fips": ["44005", "12109"], "state": ["RI", "FL"],
+                              "county": ["Newport County", "St. Johns County"], "county_key": ["NEWPORT", "STJOHNS"]})
+    args = SimpleNamespace(states=["RI", "FL"], start_year=2006, end_year=2006, date_format="%Y-%m-%d", max_chunks=None)
     drug, county, metadata = process([raw], args, crosswalk)
     split_drug, split_county, _ = process([raw.iloc[:1], raw.iloc[1:4], raw.iloc[4:]], args, crosswalk)
     pd.testing.assert_frame_equal(drug, split_drug, check_dtype=False)
     pd.testing.assert_frame_equal(county, split_county, check_dtype=False)
-    assert county.set_index("fips").loc["04001", "total_mme"] == 80
+    assert county.set_index("fips").loc["44005", "total_mme"] == 80
     assert county.set_index("fips").loc["12109", "total_mme"] == 200
     assert drug.loc[drug.drug_name.eq("MORPHINE"), "total_mme"].isna().all()
     assert metadata["unmatched_records"] == 1
@@ -166,7 +190,7 @@ def self_test():
             pass
         else:
             raise AssertionError("Sample data were accepted as a full run.")
-        source = pd.DataFrame({"County Code": ["04001", "12109"], "Year": ["2006", "2006"],
+        source = pd.DataFrame({"County Code": ["44005", "12109"], "Year": ["2006", "2006"],
                                "Drug/Alcohol Induced Cause Code": ["D1", "D1"], "Deaths": ["12", "20"]})
         source.to_csv(directory / "mortality.txt", sep="\t", index=False)
         population = crosswalk[["fips"]].copy(); population["year"] = 2006

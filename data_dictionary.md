@@ -1,6 +1,6 @@
 # County-year data dictionary
 
-The integration panel preserves 2,670 county-years. Mortality diagnostics expand
+The integration panel preserves 4,030 county-years. Mortality diagnostics expand
 the schema to 49 columns. The strict panel uses the exact all-intents mortality
 definition; the explicitly labeled D1 alternative uses unintentional drug
 overdoses. Outcome availability differs between these definitions.
@@ -9,7 +9,7 @@ All files use lowercase column names and five-digit text FIPS identifiers.
 | Column | Type / units | Source and meaning | Missing-value interpretation |
 |---|---|---|---|
 | `fips` | text, 5 digits | Full county FIPS, including state digits | Not allowed |
-| `state` | text | AZ, FL, NC, SC, WA | Not allowed |
+| `state` | text | CA, FL, MD, MN, MT, PA, RI, WA | Not allowed |
 | `county` | text | PEP county name | Not expected |
 | `year` | integer, calendar year | 2006–2015 | Not allowed |
 | `population` | numeric, persons | PEP July population estimate | Not allowed; must be positive |
@@ -32,11 +32,11 @@ All files use lowercase column names and five-digit text FIPS identifiers.
 | `employed` | numeric, persons | BLS LAUS annual average employed | As above |
 | `unemployed` | numeric, persons | BLS LAUS annual average unemployed | As above |
 | `unemployment_rate` | numeric, percent | LAUS; 5.5 means 5.5%, not 0.055 | As above |
-| `snap_recipients` | numeric, persons | Census SAIPE SNAP model input, July recipients | No missing values in current 2,670 rows; not a missing-value imputation |
+| `snap_recipients` | numeric, persons | Census SAIPE SNAP model input, July recipients | Source missingness or unmatched county-year |
 | `arcos_merge_status` | text | `source_unavailable`, `not_matched`, or `matched` | Describes availability/join only |
 | `mortality_merge_status` | text | Same join categories for mortality | Does not label absent records as suppressed |
-| `laus_merge_status` | text | Same join categories for LAUS | Real local data verified against the LFS object SHA-256 |
-| `snap_merge_status` | text | Same join categories for SNAP | All current rows matched |
+| `laus_merge_status` | text | Same join categories for LAUS | Describes availability and join only |
+| `snap_merge_status` | text | Same join categories for SNAP | A matched row can still have a missing count |
 | `mme_per_capita` | numeric, morphine mg equivalent/person/year | `total_mme / population` | Missing numerator stays missing |
 | `overdose_death_rate` | numeric, deaths/100,000 persons/year | `overdose_deaths / population * 100000` | Missing numerator stays missing; not age-adjusted |
 | `snap_rate` | numeric, fraction | `snap_recipients / population` | Missing numerator stays missing |
@@ -75,8 +75,9 @@ numeric sum uses observed records only; compare its observed-record count with
 `shipment_records` before interpreting it as a complete total.
 
 The crosswalk contains `fips`, `state`, `county`, and `county_key` (normalized
-county name), covering all five states. Exact joint state/county matching is
-used; verified Florida Saint/St and Miami-Dade aliases are supported.
+county name), covering all eight states. Exact joint state/county matching is
+used, with verified Saint/St aliases in Florida, Maryland, and Minnesota and a
+Miami-Dade alias in Florida.
 
 Audit information is embedded in each generated Parquet file under the
 `pds_pipeline` schema metadata key. It is not an additional analytic column.
