@@ -149,8 +149,8 @@ def self_test():
     from merge_data import load_arcos
     from pipeline_utils import apply_county_aliases, write_parquet
 
-    aliases = pd.DataFrame({"state": ["MD", "RI"], "county_key": ["SAINTMARYS", "SAINTMARYS"]})
-    assert apply_county_aliases(aliases).county_key.tolist() == ["STMARYS", "SAINTMARYS"]
+    aliases = pd.DataFrame({"state": ["MD", "MN", "RI"], "county_key": ["SAINTMARYS", "SAINTLOUIS", "SAINTMARYS"]})
+    assert apply_county_aliases(aliases).county_key.tolist() == ["STMARYS", "STLOUIS", "SAINTMARYS"]
 
     raw = pd.DataFrame({
         "BUYER_STATE": ["RI"] * 3 + ["FL"] * 5,

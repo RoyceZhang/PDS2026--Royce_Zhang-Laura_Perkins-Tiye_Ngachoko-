@@ -10,8 +10,8 @@ import pyarrow.parquet as pq
 ROOT = Path(__file__).resolve().parents[1]
 
 
-CONTROL_STATES = {"FL": ("RI", "MD", "PA"), "WA": ("CA", "MT", "HI")}
-STATES = {"CA": "06", "FL": "12", "HI": "15", "MD": "24", "MT": "30", "PA": "42", "RI": "44", "WA": "53"}
+CONTROL_STATES = {"FL": ("RI", "MD", "PA"), "WA": ("CA", "MT", "MN")}
+STATES = {"CA": "06", "FL": "12", "MD": "24", "MN": "27", "MT": "30", "PA": "42", "RI": "44", "WA": "53"}
 
 
 RACES = ["white", "black", "native", "asian", "pacific", "two_plus", "hispanic"]
@@ -21,6 +21,7 @@ COUNTY_ALIASES = {
     ("FL", "SAINTJOHNS"): "STJOHNS",
     ("FL", "SAINTLUCIE"): "STLUCIE",
     ("MD", "SAINTMARYS"): "STMARYS",
+    ("MN", "SAINTLOUIS"): "STLOUIS",
 }
 
 

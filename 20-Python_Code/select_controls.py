@@ -16,7 +16,7 @@ PRE_PERIODS = {
 }
 MIN_POPULATION_COVERAGE = 0.95
 OUTSIDE_CANDIDATE_POOL = {"AK", "DC", "FL", "TX", "WA"}
-WA_GROUPS = {"CA, MT, HI": ["CA", "MT", "HI"], "CA, MT, MN": ["CA", "MT", "MN"]}
+WA_GROUPS = {"CA, MT, MN": ["CA", "MT", "MN"], "CA, MT, HI": ["CA", "MT", "HI"]}
 
 
 def state_year_inputs(panel):

@@ -9,7 +9,7 @@ pre-post and difference-in-differences analysis.
 | Treated state | Controls | Years used for MME matching | Policy screening through |
 |---|---|---|---|
 | Florida | Rhode Island, Maryland, Pennsylvania | 2006–2009 | 2013 |
-| Washington | California, Montana, Hawaii | 2006–2011 | 2015 |
+| Washington | California, Montana, Minnesota | 2006–2011 | 2015 |
 
 The Florida control selection applies to an analysis that ends in 2013. The
 master data also retain 2014–2015 for other uses. Review Rhode Island's 2015
@@ -44,12 +44,13 @@ is [Lee et al., supplement eTable 7](https://jamanetwork.com/journals/jamanetwor
 ### Hawaii and Minnesota for Washington
 
 Minnesota ranks third among individual screened candidates and Hawaii ranks
-fourth. Hawaii originally got the third spot in the group with California and
-Montana because that group fit the last three pre-policy years slightly better.
-Minnesota also authorized its Opioid Prescribing Improvement Program in 2015,
-the final Washington analysis year. Minnesota released the prescribing
-guidelines in 2018, so the 2015 authorization was treated as a consideration in
-choosing the group. [Minnesota DHS program and release dates](https://content.govdelivery.com/accounts/MNDHS/bulletins/1ec654b)
+fourth. The main Washington group uses Minnesota with California and Montana
+for its slightly better full-window fit and larger number of observed D1
+county-years. The Hawaii group fits the last three pre-policy years slightly
+better and serves as an alternative for sensitivity analysis. Minnesota
+authorized its Opioid Prescribing Improvement Program in 2015, the final
+Washington analysis year, and released the guidelines in 2018. This timing is
+relevant when interpreting Minnesota's 2015 outcomes. [Minnesota DHS program and release dates](https://content.govdelivery.com/accounts/MNDHS/bulletins/1ec654b)
 
 | Washington pre-policy window | CA, MT, HI RMSE | CA, MT, MN RMSE |
 |---|---:|---:|
@@ -57,8 +58,7 @@ choosing the group. [Minnesota DHS program and release dates](https://content.go
 | 2009–2011 | 19.12 | 20.38 |
 | 2006–2010 | 13.15 | 10.82 |
 
-For a joint MME and D1 analysis, Minnesota is a strong alternative. The
-assigned mortality files report D1 for 65 of its 870 county-years across 87
+The assigned mortality files report D1 for 65 of Minnesota's 870 county-years across 87
 counties, compared with 19 of 50 county-years across 5 counties in Hawaii.
 Minnesota has more observations in absolute terms and a smaller share of
 county-years with observed D1. The MME score itself uses neither mortality
@@ -96,7 +96,7 @@ Generated Parquet files contain provenance in their `pds_pipeline` metadata.
 ## Data and units
 
 - Unit: one county-year; text `fips` contains five digits, including leading zeros.
-- Both merged panels preserve **321 counties × 10 years = 3,210 rows**, with 49 columns.
+- Both merged panels preserve **403 counties × 10 years = 4,030 rows**, with 49 columns.
 - ARCOS shipments are a proxy for local supply. See the
   [data quality report](30-Exported_Files/data_quality_report.md) for counts
   and county-level coverage.
@@ -109,8 +109,7 @@ Generated Parquet files contain provenance in their `pds_pipeline` metadata.
 - Population/race and SNAP follow the definitions in Laura's ACS branch.
   PEP covers small counties for the full study period. Hispanic ethnicity overlaps
   the race categories. SNAP counts July recipients. The county-level LAUS input
-  comes from Tiye's BLS preparation. SNAP and LAUS values for Kalawao County,
-  Hawaii, are missing for 2006–2015 and remain missing in the panel.
+  comes from Tiye's BLS preparation.
 - Shares are fractions, LAUS rates are percentages, and mortality rates are
   deaths per 100,000 persons. No complete-case deletion or zero imputation occurs.
 
@@ -124,9 +123,9 @@ zero counts, so an absent category is unknown, not a confirmed zero.
 
 - `mortality_county_year.parquet` and `merged_county_year.parquet`: strict
   all-intents totals require all four components. None are complete in this
-  extract, so generic `overdose_deaths` remains NaN for all 3,210 county-years.
+  extract, so generic `overdose_deaths` remains NaN for all 4,030 county-years.
 - Files ending `_unintentional.parquet`: explicit D1-only alternatives with
-  **1,346 observed unintentional drug-overdose counts**. They retain missing
+  **1,392 observed unintentional drug-overdose counts**. They retain missing
   county-years and include the definition column. This endpoint is not yet a
   final group decision.
 - Component counts and the sum of reported components remain in both versions.

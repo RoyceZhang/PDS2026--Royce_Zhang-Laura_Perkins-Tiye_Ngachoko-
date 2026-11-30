@@ -1,6 +1,6 @@
 # County-year data dictionary
 
-The integration panel preserves 3,210 county-years. Mortality diagnostics expand
+The integration panel preserves 4,030 county-years. Mortality diagnostics expand
 the schema to 49 columns. The strict panel uses the exact all-intents mortality
 definition; the explicitly labeled D1 alternative uses unintentional drug
 overdoses. Outcome availability differs between these definitions.
@@ -9,7 +9,7 @@ All files use lowercase column names and five-digit text FIPS identifiers.
 | Column | Type / units | Source and meaning | Missing-value interpretation |
 |---|---|---|---|
 | `fips` | text, 5 digits | Full county FIPS, including state digits | Not allowed |
-| `state` | text | CA, FL, HI, MD, MT, PA, RI, WA | Not allowed |
+| `state` | text | CA, FL, MD, MN, MT, PA, RI, WA | Not allowed |
 | `county` | text | PEP county name | Not expected |
 | `year` | integer, calendar year | 2006–2015 | Not allowed |
 | `population` | numeric, persons | PEP July population estimate | Not allowed; must be positive |
@@ -76,8 +76,8 @@ numeric sum uses observed records only; compare its observed-record count with
 
 The crosswalk contains `fips`, `state`, `county`, and `county_key` (normalized
 county name), covering all eight states. Exact joint state/county matching is
-used, with verified Saint/St aliases in Florida and Maryland and a Miami-Dade
-alias in Florida.
+used, with verified Saint/St aliases in Florida, Maryland, and Minnesota and a
+Miami-Dade alias in Florida.
 
 Audit information is embedded in each generated Parquet file under the
 `pds_pipeline` schema metadata key. It is not an additional analytic column.
