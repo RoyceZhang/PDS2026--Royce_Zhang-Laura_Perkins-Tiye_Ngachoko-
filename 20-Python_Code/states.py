@@ -1,5 +1,11 @@
 """State FIPS codes and the comparison groups for the study."""
 
+# treated state -> [treated state, comparison states...]
+STUDY_GROUPS = {
+    "FL": ["FL", "RI", "MD", "PA"],
+    "WA": ["WA", "CA", "MT", "MN"],
+}
+
 # fmt: off
 STATE_FIPS = {
     "01": "AL", "02": "AK", "04": "AZ", "05": "AR", "06": "CA",
@@ -35,12 +41,6 @@ STATE_NAMES = {
     "WV": "West Virginia",  "WI": "Wisconsin",      "WY": "Wyoming",
 }
 # fmt: on
-
-# treated state -> [treated state, comparison states...]
-STUDY_GROUPS = {
-    "FL": ["FL", "NC", "AZ", "VA"],
-    "WA": ["WA", "AZ", "SC", "CA"],
-}
 
 # every state either analysis needs, as {fips: abbr} and {abbr: name}
 STUDY_ABBRS = set().union(*STUDY_GROUPS.values())

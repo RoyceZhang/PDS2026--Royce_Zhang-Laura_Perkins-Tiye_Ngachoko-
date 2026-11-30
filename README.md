@@ -1,9 +1,3 @@
-"This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau."
-
-^ keep this displayed near the top of the README
-
-
-
 # Project Overview
 
 Measure the effect of a series of policy changes designed to limit opioid abuse on:
