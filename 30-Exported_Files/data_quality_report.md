@@ -2,7 +2,7 @@
 
 ## Actual datasets
 
-- Both merged panels: **4,030 rows Ã— 49 columns**.
+- Both merged panels: **4,030 rows × 49 columns**.
 - ARCOS county-year table: 3,978 rows; county-year-drug table:
   46,099 rows, 14 drugs.
 - ARCOS full stream: 759,908,394 records.
@@ -65,7 +65,7 @@ forms of medication. The panel retains all PEP county-years.
 ## Mortality limitation
 
 Strict all-intents totals observed: 0.
-The source omits small and zero counts separately for D1â€“D4. An omitted category
+The source omits small and zero counts separately for D1–D4. An omitted category
 cannot be assumed zero, so exact totals remain NaN when components are missing.
 The reported-component sum is a lower bound, not an exact total.
 
@@ -73,6 +73,27 @@ The explicitly labeled D1 alternative has 1,392
 observed unintentional **drug-overdose** counts. It is a separate endpoint and
 has not been selected as the group's final outcome. These data are not
 opioid-specific. Suppression-related selection remains a modeling concern.
+
+### Unintentional vs. undetermined intent
+
+The figures use unintentional (D1) deaths only. Maryland's D1 rate looks unusually low
+(about 2 per 100,000 in our figures, versus 10+ in the other states). A likely reason is
+that Maryland classified many drug-overdose deaths as undetermined intent (D4); the table
+below shows how the reported deaths split. Reported deaths 2006–2015 (lower bounds,
+small counts suppressed):
+
+| State | D1 unintentional | D4 undetermined | D4 share |
+|---|---:|---:|---:|
+| CA | 32,617 | 703 | 2% |
+| FL | 22,265 | 168 | 1% |
+| MD | 976 | 5,831 | 86% |
+| MN | 2,182 | 60 | 3% |
+| MT | 189 | 107 | 36% |
+| PA | 17,762 | 439 | 2% |
+| RI | 1,632 | 17 | 1% |
+| WA | 7,098 | 82 | 1% |
+
+Treat Maryland's D1 death results with caution.
 
 ## Validation scope
 

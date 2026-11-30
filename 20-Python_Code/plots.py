@@ -7,7 +7,7 @@ Run from anywhere (all paths are relative to the repo root):
 Inputs (10-Clean_Data/):
     merged_county_year_unintentional.parquet   one row per county x year
     arcos_county_year_drug.parquet             one row per county x year x drug
-Output: 30-Exported_Files/figures/  (mock figures go to figures/mock/)
+Output: 30-Exported_Files/figures/
 
 Figures (report set)
     did_*              difference-in-differences (main result)                -> report body
@@ -15,8 +15,8 @@ Figures (report set)
                        diff-in-diff split at the median 2009/2011 shipments     -> report body
     scatter_*          county change in shipments vs. change in deaths         -> report body
     prepost_*          treated state only                                     -> appendix
-    controls_long_*    levels + index to pre-policy average, from 2006        -> appendix
-    controls_detail_*  same, study window only                                -> appendix
+    controls_relative_* each state vs. its own pre-policy average (window / long = from 2006) -> appendix
+    controls_actual_*   same states, actual per-person levels                                -> memo
     covariate_*        unemployment, treated vs. controls                     -> appendix
     drugs_by_state     exploratory: shipments by drug type
     (maps.py makes the before/after shipment maps)
@@ -24,7 +24,7 @@ Figures (report set)
 Figures REMOVED from the code (team decision, Nov 2026) -- not used in the report:
     gap_*                         year-by-year gap: wide 95% bands, repeated the DiD plot
     controls_<state>_*            trend indexed to the first year: one odd year could distort it;
-                                  replaced by controls_long_* / controls_detail_*
+                                  replaced by controls_relative_* / controls_actual_*
     split_mme_per_capita_*_deaths split by shipments for the deaths outcome: bands too wide
     split_snap_rate_*             split by SNAP rate: noisy, not required
     (maps.py) SNAP before/after maps and the death-coverage map -- see maps.py
@@ -61,6 +61,8 @@ POLICIES = {
 # Controls chosen by Royce's pre-trend matching (closest population-weighted MME, 2006 to YOI-1)
 # after screening out states with overlapping opioid-supply policies; see the README.
 # WA: MN replaces HI (team decision) -- more counties and reported deaths than HI.
+# NOTE (draft): Montana will likely be replaced -- its small counties are suppressed in most
+# years, so it contributes almost nothing to the death comparison (gaps in its lines).
 # NOTE (draft): California updated its opioid prescribing guidelines in 2014, inside WA's
 # 2009-2015 window. Kept as a control for now; flagged in the README limitations.
 
@@ -171,46 +173,6 @@ def treated_or_tone(st, treated):
 # =============================================================================================
 # DATA
 # =============================================================================================
-def make_mock(seed=0, states=("FL", "RI", "MD", "PA", "WA", "CA", "MT", "MN")):
-    """Fake data with the merged file's column names, for the 8 study states."""
-    rng = np.random.default_rng(seed)
-    n = {"FL": 67, "RI": 5, "MD": 24, "PA": 67, "WA": 39, "CA": 58, "MT": 56, "MN": 87}
-    rows, drug_rows = [], []
-    for st in states:
-        for c in range(n[st]):
-            fips = f"{st}{c:03d}"
-            pop = int(rng.lognormal(10.5, 1.1))
-            mme0, dr0 = rng.normal(550, 80), rng.normal(10, 3)
-            snap0 = np.clip(rng.normal(0.15, 0.05), 0.03, 0.4)
-            shares = rng.dirichlet([8, 2, 0.5, 0.5])
-            for yr in range(2006, 2016):
-                t = yr - 2006
-                bump = 1 + 2 * (snap0 - 0.15)                     # poorer counties respond more
-                mme, dr = mme0 + 25 * t, dr0 + 0.5 * t
-                if st == "FL" and yr >= 2010:
-                    mme -= (120 + 40 * (yr - 2010)) * bump
-                if st == "WA" and yr >= 2012:
-                    mme -= (80 + 30 * (yr - 2012)) * bump
-                mme *= rng.normal(1, 0.06)
-                deaths = rng.poisson(max(dr, 0.5) * pop / 1e5)
-                rows.append({
-                    "fips": fips, "state": st, "county": f"County {c}", "year": yr,
-                    "population": pop, "total_mme": mme * pop, SHIP: mme,
-                    DEATH: deaths / pop * 1e5 if deaths >= 10 else np.nan,            # CDC suppression
-                    "unemployment_rate": 5 + 4 * (yr in (2009, 2010, 2011)) + rng.normal(0, 1),
-                    "snap_rate": snap0 * (1 + 0.08 * min(t, 6)),
-                    "white_share": shares[0], "black_share": shares[1],
-                    "asian_share": shares[2], "hispanic_share": rng.uniform(0.02, 0.4),
-                })
-                mix = {"OXYCODONE": 0.45 - (0.15 if st == "FL" and yr >= 2010 else 0),
-                       "HYDROCODONE": 0.30, "MORPHINE": 0.10, "METHADONE": 0.08,
-                       "FENTANYL": 0.04, "CODEINE": 0.03}
-                for drug, share in mix.items():
-                    drug_rows.append({"fips": fips, "year": yr, "drug_name": drug,
-                                      "total_mme": mme * pop * share})
-    return pd.DataFrame(rows), pd.DataFrame(drug_rows)
-
-
 def plain_numbers(frame):
     """Convert pandas (Int64/Float64, missing = <NA>) to ordinary float64 (missing = NaN). 
     numpy and matplotlib can't handle <NA> and raise "ufunc 'isfinite' not supported"; 
@@ -226,13 +188,10 @@ def plain_numbers(frame):
     return frame
 
 
-def load(mock: bool):
+def load():
     """Return (county-year panel, county-year-drug table or None), with plain number types."""
-    if mock:
-        df, drugs = make_mock()
-    else:
-        df = pd.read_parquet(DATA)
-        drugs = pd.read_parquet(DRUGS) if DRUGS.exists() else None
+    df = pd.read_parquet(DATA)
+    drugs = pd.read_parquet(DRUGS) if DRUGS.exists() else None
     return plain_numbers(df), (plain_numbers(drugs) if drugs is not None else None)
 
 
@@ -385,15 +344,24 @@ def draw_group(ax, d, outcome, treated, color, label):
 
 
 def policy_axis(ax, policy_year, ylabel):
-    """Dashed policy line, 'Policy (year)' tag, whole-year ticks, axis labels."""
-    ax.axvline(-0.5, color=FAINT, ls="--", lw=1)
-    ax.text(-0.4, 1.0, f"Policy ({policy_year})", transform=ax.get_xaxis_transform(),
+    """Dashed policy line on the year of intervention (0), 'Policy (year)' tag, whole-year
+    ticks, axis labels."""
+    ax.axvline(0, color=FAINT, ls="--", lw=1)
+    ax.text(0.1, 1.0, f"Policy ({policy_year})", transform=ax.get_xaxis_transform(),
             va="top", fontsize=SIZE["annot"], color=SUBTLE)
     lo, hi = np.array(ax.get_xlim()).round().astype(int)
     ax.set_xticks(range(lo, hi + 1))
     ax.set_xlim(lo - 0.3, hi + 0.3)
     ax.set_xlabel("Years relative to policy")
     ax.set_ylabel(ylabel)
+
+
+def policy_line(ax, year, label=True):
+    """Dashed line on the year of intervention for calendar-year axes, with a 'Policy (year)' tag."""
+    ax.axvline(year, color=FAINT, ls="--", lw=1)
+    if label:
+        ax.text(year + 0.1, 1.0, f"Policy ({year})", transform=ax.get_xaxis_transform(),
+                va="top", fontsize=SIZE["annot"], color=SUBTLE)
 
 
 def label_line_ends(ax, data, treated):
@@ -465,39 +433,41 @@ def plot_did(df, name, outcome, out, treated_only=False):
            note=death_note(df, d, name, outcome), source=source_line(outcome))
 
 
-def plot_state_trends_detail(df, name, outcome, out, start=None):
-    """Two panels for judging parallel pre-trends.
-    Left:  actual level -- how much each state ships (or how many deaths).
-    Right: each state indexed to its OWN pre-policy average (= 100), so one odd first year
-           can't distort the whole line -- how fast each state changes.
+def plot_state_trends(df, name, outcome, out, kind, start=None):
+    """Treated state and each of its control states, one line per state, for judging
+    parallel pre-trends.
+    kind="actual":   the actual per-person level                                 -> memo
+    kind="relative": each state divided by its OWN pre-policy average (= 100), so states at
+                     different levels can be compared on how fast they change   -> appendix
     start: first year shown; default = window start. start=2006 shows the longer history."""
     p = POLICIES[name]
     start = start or p["window"][0]
 
-    # 1) data: actual levels, and the same divided by each state's pre-policy average
+    # 1) data: one population-weighted value per state and year
     states = [p["state"], *p["controls"]]
     levels = state_series(df, states, outcome, (start, p["window"][1]))
     pre_years = [y for y in levels.index if y < p["year"]]
-    index = levels / levels.loc[pre_years].mean() * 100
     shown = [c for c in states if c in levels.columns]
+    if kind == "relative":
+        data = levels / levels.loc[pre_years].mean() * 100     # pre-policy average = 100
+        ylabel = "Index"
+        subtitle = (f"{MEASURES[outcome]}, relative to each state's own "
+                    f"{pre_years[0]}–{pre_years[-1]} average (= 100)")
+    else:
+        data, ylabel, subtitle = levels, LABELS[outcome], MEASURES[outcome]
 
-    # 2) draw the two panels the same way
-    panels = [(levels, LABELS[outcome], "Actual level"),
-              (index, "Index",
-               f"Relative to own pre-policy average ({pre_years[0]}–{pre_years[-1]} = 100)")]
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.4))
-    for ax, (data, ylabel, panel_title) in zip(axes, panels):
-        draw_state_lines(ax, data, shown, p["state"])
-        ax.axvline(p["year"] - 0.5, color=FAINT, ls="--", lw=1)
-        ax.set_ylabel(ylabel)
-        ax.set_title(panel_title, loc="left")
+    # 2) draw
+    fig, ax = plt.subplots(figsize=(7, 4.4))
+    draw_state_lines(ax, data, shown, p["state"])
+    policy_line(ax, p["year"])
+    ax.set_ylabel(ylabel)
 
     # 3) finish ('long' = starts before the study window)
-    tag = "long" if start < p["window"][0] else "detail"
-    finish(fig, out / f"controls_{tag}_{p['state']}_{outcome}.png",
+    span = "long" if start < p["window"][0] else "window"
+    finish(fig, out / f"controls_{kind}_{span}_{p['state']}_{outcome}.png",
            title=f"{name}: {p['state']} vs. its control states, {start}–{p['window'][1]}"
                  f"{pending_suffix(df, name)}",
-           subtitle=MEASURES[outcome],
+           subtitle=subtitle,
            note="Population-weighted across all counties with data in each year.",
            source=source_line(outcome))
 
@@ -594,7 +564,7 @@ def plot_drugs(df, drugs, out, top=6):
         axes[i, 0].set_ylabel(st, rotation=0, ha="right", va="center", fontweight="semibold")
         if st in yoi:                                           # policy line for FL / WA
             for ax in axes[i]:
-                ax.axvline(yoi[st] - 0.5, color=TEXT, ls="--", lw=1)
+                policy_line(ax, yoi[st], label=(ax is axes[i, 0]))
     axes[0, 0].set_title("MME mg per person, by drug", loc="left")
     axes[0, 1].set_title("Share of total MME", loc="left")
     axes[0, 0].legend(ncol=2)
@@ -611,12 +581,9 @@ def plot_drugs(df, drugs, out, top=6):
 # RUN EVERYTHING
 # =============================================================================================
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--mock", action="store_true", help="use fake data")
-    args = ap.parse_args()
-    out = OUT / "mock" if args.mock else OUT
+    out = OUT
     out.mkdir(parents=True, exist_ok=True)
-    df, drugs = load(args.mock)
+    df, drugs = load()
 
     for name in POLICIES:
         missing = pending_controls(df, name)
@@ -627,8 +594,9 @@ def main():
         for outcome in OUTCOMES:
             plot_did(df, name, outcome, out)                              # main result
             plot_did(df, name, outcome, out, treated_only=True)           # pre-post (appendix)
-            plot_state_trends_detail(df, name, outcome, out)              # study window
-            plot_state_trends_detail(df, name, outcome, out, start=2006)  # longer pre-period
+            for kind in ("actual", "relative"):                           # actual -> memo,
+                plot_state_trends(df, name, outcome, out, kind)               # relative -> appendix
+                plot_state_trends(df, name, outcome, out, kind, start=2006)   # longer pre-period
 
         # figures made once per policy
         plot_split(df, name, SHIP, out, SHIP, "pre-policy shipments")    # where the drop happened

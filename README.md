@@ -77,20 +77,47 @@ python 20-Python_Code/maps.py                  # add --interactive for HTML maps
 | FL | 2010 | 2007–2013 | RI, MD, PA |
 | WA | 2012 | 2009–2015 | CA, MT, MN |
 
-Controls were chosen by matching pre-policy shipment trends (population-weighted
-MME, 2006 to the year before the policy) after screening out states with
-overlapping opioid-supply policies. Minnesota replaces Hawaii for WA (more counties and
-reported deaths). In the figures, each control state counts equally (counties are
-population-weighted within their state), so no single large state dominates the control line.
+In the figures, each control state counts equally (counties are population-weighted
+within their state), so no single large state dominates the control line.
+
+**Montana will likely be replaced:** its small counties are suppressed in most years, so it
+contributes almost nothing to Washington's death comparison.
 
 - Death outcome: *TBD*
-- Control-state justification: *TBD*
+
+### How the controls were chosen
+
+Script: `20-Python_Code/select_controls.py` (Royce). Inputs and the dated policy
+exclusion log are in `00-Source_Data/control_mme_state_year.csv` and
+`00-Source_Data/control_policy_exclusions.csv`.
+
+1. **Shipment trend per state.** For each state, shipments per person (MME) in each
+   pre-policy year (FL 2006–2009, WA 2006–2011), using counties with data in every
+   year and covering at least 95% of the state's population.
+2. **Compare shapes, not levels.** Each state's own pre-policy average is subtracted, so
+   values are "mg per person above or below its usual level".
+3. **Fit score (RMSE).** The typical yearly gap between a candidate's trend and the
+   treated state's trend; lower = closer. A group's trend is the equal-weight average
+   of its states.
+4. **Policy screen.** Candidates with overlapping opioid-supply policies inside the
+   window were removed (e.g. KY, DE, WV for Florida), using Lee et al. (2021),
+   *JAMA Network Open*, supplement eTable 7. Alaska, Texas and D.C. were excluded up front.
+5. **Pick the closest remaining states.** Florida: RI, MD, PA.
+   Washington: CA, MT and MN. MN and HI fit almost equally well (2006–2011 RMSE 20.45
+   vs. 20.90); MN was chosen for its many more counties and reported deaths
+   (65 vs. 19 observed county-years).
+
+Notes for the report: Minnesota authorized a prescribing improvement program in 2015
+(guidelines released 2018), the last year of Washington's window; Rhode Island's
+2015 mandatory PDMP check falls after Florida's window (ends 2013).
 
 ## Limitations
 
 *To be completed.* Known so far:
 
 - Death counts below 10 are suppressed in the source; no imputation is done.
+- Maryland's unintentional (D1) death rate looks unusually low, likely because many of its
+  overdose deaths were coded as undetermined intent; see the data quality report.
 - California updated its opioid prescribing guidelines in 2014, inside Washington's 2009–2015
   window. It is kept as a control in this draft; results for WA should be read with that in mind.
 - Kalawao County, HI has no SNAP or unemployment data; several small Montana counties
