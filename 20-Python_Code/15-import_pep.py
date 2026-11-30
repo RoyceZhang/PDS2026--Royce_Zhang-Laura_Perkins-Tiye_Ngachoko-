@@ -2,8 +2,7 @@
 
 from pathlib import Path
 import pandas as pd
-
-STATES = {"12": "FL", "37": "NC", "45": "SC", "04": "AZ", "53": "WA"}
+from states import STUDY_FIPS
 
 BASE = "https://www2.census.gov/programs-surveys/popest/datasets"
 FILES = [
@@ -31,7 +30,7 @@ RACES = {
 
 frames = []
 for url_tpl, year_map, total_age in FILES:
-    for fips, abbr in STATES.items():
+    for fips, abbr in STUDY_FIPS.items():
         df = pd.read_csv(
             url_tpl.format(fips=fips),
             encoding="latin-1",
@@ -61,3 +60,5 @@ pep.to_parquet(out_dir / "pep_county_race_2006_2015.parquet", index=False)
 
 assert sorted(pep["year"].unique()) == list(range(2006, 2016))
 assert not pep.duplicated(["county_fips", "year"]).any()
+
+print("pep import complete!")

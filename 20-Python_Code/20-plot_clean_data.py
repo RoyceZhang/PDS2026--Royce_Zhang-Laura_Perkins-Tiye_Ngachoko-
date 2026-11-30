@@ -2,6 +2,10 @@ from pathlib import Path
 import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter, PercentFormatter
+from states import STUDY_ORDER, STATE_COLORS
+
+states = STUDY_ORDER
+colors = STATE_COLORS
 
 data_dir = Path("10-Clean_Data")
 pep = pd.read_parquet(data_dir / "pep_county_race_2006_2015.parquet")
@@ -10,14 +14,6 @@ snap = pd.read_parquet(data_dir / "saipe_snap_2006_2015.parquet")
 plot_dir = Path("30-Exported_Files") / "10-Plots"
 plot_dir.mkdir(parents=True, exist_ok=True)
 
-states = ["FL", "NC", "SC", "AZ", "WA"]
-colors = {
-    "FL": "#2a78d6",
-    "NC": "#eb6834",
-    "SC": "#1baf7a",
-    "AZ": "#eda100",
-    "WA": "#e87ba4",
-}
 millions = FuncFormatter(lambda x, _: f"{x / 1e6:.1f}M")
 percent = PercentFormatter(decimals=0)
 

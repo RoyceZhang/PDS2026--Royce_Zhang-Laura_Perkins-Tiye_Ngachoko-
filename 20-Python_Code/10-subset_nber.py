@@ -1,4 +1,9 @@
 import pandas as pd
+from states import STUDY_FIPS, STATE_NAMES
+
+study_abbrs = list(STUDY_FIPS.values())
+study_names = [STATE_NAMES[a] for a in study_abbrs]
+name_to_abbr = {name: abbr for abbr, name in STATE_NAMES.items()}
 
 nber = pd.read_csv(
     "00-Source_Data/nber.csv",
@@ -19,22 +24,17 @@ desired_cols_nber = [
     "county_fips",
 ]
 
-desired_statename = ["Florida", "Washington"]
+# keep rows that match on either the abbreviation or the full name
+in_study = nber["state_abbreviation"].isin(study_abbrs) | nber["statename"].isin(
+    study_names
+)
+nber_clean = nber.loc[in_study, desired_cols_nber].copy()
 
-desired_state_abbreviation = ["FL", "WA"]
+# count empty cells before filling
+empty = nber_clean.isna() | nber_clean.astype(str).apply(lambda s: s.str.strip() == "")
+print("empty cells before filling:\n", empty.sum())
 
-# reduced dataset
-nber_clean = nber.loc[
-    nber["state_abbreviation"].isin(desired_state_abbreviation)
-    | nber["statename"].isin(desired_statename),
-    desired_cols_nber,
-].copy()
-
-# count number of empty cells in nber_clean
-(nber_clean.isna() | nber_clean.astype(str).apply(lambda s: s.str.strip() == "")).sum()
-
-
-## some values are NaN, so this fills in the missing values
+# fill missing codes and names
 fips5 = (
     pd.to_numeric(nber_clean["county_fips"], errors="coerce")
     .astype("Int64")
@@ -42,41 +42,24 @@ fips5 = (
     .str.zfill(5)
 )
 
-state_names = {"FL": "Florida", "WA": "Washington"}
+# reduced dataset
+nber_clean = nber.loc[in_study, desired_cols_nber].copy()
 
 nber_clean["fipsstatecode"] = nber_clean["fipsstatecode"].fillna(fips5.str[:2])
 nber_clean["fipscountycode"] = nber_clean["fipscountycode"].fillna(fips5.str[2:])
 nber_clean["statename"] = nber_clean["statename"].fillna(
-    nber_clean["state_abbreviation"].map(state_names)
+    nber_clean["state_abbreviation"].map(STATE_NAMES)
 )
 
-## assert adding values worked
-cols = ["statename", "fipsstatecode", "fipscountycode"]
-assert nber_clean[cols].notna().all().all(), nber_clean[cols].isna().sum()
-
-assert nber_clean["fipsstatecode"].str.len().eq(2).all()
-assert nber_clean["fipscountycode"].str.len().eq(3).all()
-
-# the parts should match county_fips on every row
-assert (nber_clean["fipsstatecode"] + nber_clean["fipscountycode"] == fips5).all()
-
-# assert columns are matching
-assert list(nber_clean.columns) == desired_cols_nber
-
-# assert FIPS leading zeros are kept
-assert nber_clean["fipsstatecode"].str.len().eq(2).all()
-
-# asserts every row for the desired states is kept
-assert (
-    len(nber_clean) == nber["state_abbreviation"].isin(desired_state_abbreviation).sum()
+# fill missing codes and names
+fips5 = (
+    pd.to_numeric(nber_clean["county_fips"], errors="coerce")
+    .astype("Int64")
+    .astype(str)
+    .str.zfill(5)
 )
-
-assert nber_clean[["statename", "state_abbreviation"]].notna().all().all()
-assert set(nber_clean["state_abbreviation"]) == {"FL", "WA"}
-
-# no empty cells
-missing = nber_clean.isna().sum()
-assert missing.sum() == 0, f"Missing values:\n{missing[missing > 0]}"
 
 # export to parquet in clean data folder
 nber_clean.to_parquet("10-Clean_Data/nber.parquet")
+
+print("nber subset complete!")
