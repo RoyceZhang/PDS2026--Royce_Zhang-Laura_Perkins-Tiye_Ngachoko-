@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline_utils import ROOT, STATES, RACES, check_keys, fips_string, read_table, read_metadata, write_parquet
+from pipeline_utils import CONTROL_STATES, ROOT, STATES, RACES, check_keys, fips_string, read_table, read_metadata, write_parquet
 
 SOURCE_COLUMNS = {
     "arcos": ["total_mme", "shipment_records", "dosage_units", "base_weight_gm",
@@ -160,6 +160,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     directory = args.data_dir
     arcos, provenance = load_arcos(directory / "arcos_county_year.parquet")
+    if set(arcos.state) != set(STATES):
+        raise ValueError("ARCOS aggregates must cover the configured study states. Rebuild or pull the updated Parquet files.")
     pep = read_table(directory / "pep_county_race_2006_2015.parquet")
     common = {"arcos": arcos, "laus": read_table(directory / "laus_county_year.parquet"),
               "snap": read_table(directory / "saipe_snap_2006_2015.parquet")}
@@ -169,6 +171,7 @@ if __name__ == "__main__":
         sources = {**common, "mortality": read_table(directory / f"mortality_county_year{suffix}.parquet")}
         panel, report, _ = build_panel(pep, sources, list(STATES), 2006, 2015)
         metadata = {"scope": "full_input", "endpoint": endpoint, "buyer_scope": "patient-facing",
+                    "control_states": CONTROL_STATES,
                     "arcos_source_records": provenance.get("source_records"), "validation": report}
         output = directory / f"merged_county_year{suffix}.parquet"
         write_parquet(panel, output, metadata)

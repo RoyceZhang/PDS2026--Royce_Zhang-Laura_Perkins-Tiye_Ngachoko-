@@ -1,4 +1,4 @@
-"""Extend the existing NBER reference to all five study states."""
+"""Build the NBER county reference for the configured study states."""
 
 import argparse
 
