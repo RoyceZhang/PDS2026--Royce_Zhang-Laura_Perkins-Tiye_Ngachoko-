@@ -11,11 +11,72 @@ pre-post and difference-in-differences analysis.
 | Florida | Rhode Island, Maryland, Pennsylvania | 2006–2009 | 2013 |
 | Washington | California, Montana, Hawaii | 2006–2011 | 2015 |
 
-The comparisons use population-weighted state-year MME, centered at each
-state's pre-policy mean. Candidate screening covers overlapping opioid
-supply policies. The Florida control selection applies to an analysis that
-ends in 2013. The master data also retain 2014–2015 for other uses. Review
-Rhode Island's 2015 mandatory PDMP policy before extending Florida's window.
+The Florida control selection applies to an analysis that ends in 2013. The
+master data also retain 2014–2015 for other uses. Review Rhode Island's 2015
+mandatory PDMP policy before extending Florida's window.
+
+## How we selected controls
+
+1. Within each state and pre-policy window, keep the same counties across
+   years by requiring an observed MME total in every year. Compute each
+   year's MME per person as the sum of county MME divided by the sum of those
+   counties' populations. Require at least 95% population coverage in every
+   year of the window.
+2. Center each state's series by **subtracting** its own arithmetic mean of
+   the annual pre-policy MME rates. This keeps the units in mg MME per person.
+   For each candidate, subtract the treated state's centered rate from the
+   candidate's centered rate in each year. Square those gaps, average them
+   over the pre-policy years, and take the square root. Lower root mean squared
+   error (RMSE) indicates a closer pre-policy fit. A group's yearly rate for
+   this comparison is the equal-weight mean of its members' centered rates.
+3. Rank the candidates by full-window RMSE and screen for overlapping opioid
+   supply policies from 2006 through the case's screening end year above.
+   The initial pool excludes both treated states, Alaska under the project
+   instructions, Texas because of its earlier policy intervention, and D.C.
+
+The [policy exclusion log](00-Source_Data/control_policy_exclusions.csv) lists
+each excluded candidate by case, with the policy, effective date and source.
+Kentucky had mandatory PDMP checks and pain-clinic regulation in July 2012.
+Delaware had mandatory PDMP checks in March 2012. West Virginia had pain-clinic
+regulation in June 2012 and mandatory PDMP checks in May 2013. The main source
+is [Lee et al., supplement eTable 7](https://jamanetwork.com/journals/jamanetworkopen/fullarticle/2776301).
+
+### Hawaii and Minnesota for Washington
+
+Minnesota ranks third among individual screened candidates and Hawaii ranks
+fourth. Hawaii originally got the third spot in the group with California and
+Montana because that group fit the last three pre-policy years slightly better.
+Minnesota also authorized its Opioid Prescribing Improvement Program in 2015,
+the final Washington analysis year. Minnesota released the prescribing
+guidelines in 2018, so the 2015 authorization was treated as a consideration in
+choosing the group. [Minnesota DHS program and release dates](https://content.govdelivery.com/accounts/MNDHS/bulletins/1ec654b)
+
+| Washington pre-policy window | CA, MT, HI RMSE | CA, MT, MN RMSE |
+|---|---:|---:|
+| 2006–2011 | 20.90 | 20.45 |
+| 2009–2011 | 19.12 | 20.38 |
+| 2006–2010 | 13.15 | 10.82 |
+
+For a joint MME and D1 analysis, Minnesota is a strong alternative. The
+assigned mortality files report D1 for 65 of its 870 county-years across 87
+counties, compared with 19 of 50 county-years across 5 counties in Hawaii.
+Minnesota has more observations in absolute terms and a smaller share of
+county-years with observed D1. The MME score itself uses neither mortality
+coverage nor geography. Compare the two groups when assessing sensitivity to
+the Washington control choice.
+
+### Reproduce the rankings
+
+The script uses the included [state-year screening inputs](00-Source_Data/control_mme_state_year.csv),
+derived from the 49-state ARCOS and Census population panel. Each window has
+its own balanced set of counties. Pass `--county-panel` with a nationwide
+county-year Parquet to rebuild the state-year inputs.
+
+```bash
+python 20-Python_Code/select_controls.py --treated FL
+python 20-Python_Code/select_controls.py --treated WA
+python 20-Python_Code/select_controls.py --wa-groups
+```
 
 ## Contents
 
@@ -24,6 +85,7 @@ Rhode Island's 2015 mandatory PDMP policy before extending Florida's window.
 | `20-Python_Code/` | ARCOS, mortality, and Census input preparation, crosswalk construction, panel assembly, and validation |
 | `10-Clean_Data/` | ARCOS county/drug tables, strict and D1 mortality tables, strict and D1 merged panels, crosswalk, and three covariate inputs |
 | `00-Source_Data/nber.csv` | Existing NBER county reference used by the crosswalk script |
+| `00-Source_Data/control_mme_state_year.csv`, `00-Source_Data/control_policy_exclusions.csv` | State-year inputs and dated exclusions used for control selection |
 | `30-Exported_Files/data_quality_report.md` | Actual coverage, matching, validation, and limitations |
 | `data_dictionary.md` | All 49 merged columns, units, sources, and missingness |
 
