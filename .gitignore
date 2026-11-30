@@ -9,3 +9,17 @@ __pycache__/
 *.log
 00-Source_Data/US_VitalStatistics/
 data/raw/
+
+# raw source downloads (never committed; only cleaned parquet goes to GitHub)
+00-Source_Data/laus/
+00-Source_Data/shapes/
+00-Source_Data/pep/          # Census population files cached by prepare_covariates.py
+*.xlsx
+*.xls
+
+# LaTeX build files
+*.aux
+*.synctex.gz
+*.pdfsync
+*.fls
+*.fdb_latexmk
