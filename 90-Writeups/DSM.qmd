@@ -1,0 +1,22 @@
+---
+title: "PDS DSM"
+author: "Tiye Ngachoko, Laura Perkins, Rongsheng Zhang"
+execute:
+  echo: false # when you want to show code place `#| echo: true` at the beginning of the code chunk
+format: html
+editor: visual
+---
+
+## Executive Summary / TL;DR
+
+*1-2 paragraphs containing everything the reader needs to know. It fully summarizes the problem that motivates the project, what the project intends to do, how what it intends to do is meant to help address the problem, and the key takeaway of the analysis*
+
+## Decisions To Be Made
+
+*Tell decisions about next steps that need to be made based on the memo content. Can be paired with a concise summary of info that is critical to know when making decisions.*
+
+*This is not another summary. The idea is to very explicitly state what you want to put on your stakeholder's plate to deal with or answer next.*
+
+## Memo Body
+
+*Should be media-rich with lots of carefully chosen figures. The goal is not to say what we did, but to communicate a specific* **takeaway** *.

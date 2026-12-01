@@ -34,8 +34,20 @@ Team: Royce Zhang, Laura Perkins, Tiye Ngachoko
 | **Merged panel** | all of the above, joined on `fips` + `year`  | `merged_county_year*.parquet`                                   | `merge_data.py`         | Royce        |
 
 All files use lowercase column names and a 5-digit text `fips`. The merged panel covers 8 states
-(CA, FL, HI, MD, MT, PA, RI, WA): 321 counties × 10 years = 3,210 county-years.
+(CA, FL, MD, MN, MT, PA, RI, WA): 403 counties × 10 years = 4,030 county-years.
 `prepare_covariates.py` combines Laura's original population and SNAP scripts for all study states.
+Laura's original scripts are still in `20-Python_Code/` (`10-subset_nber.py`, `15-import_pep.py`,
+`17-import_snap.py`, `20-plot_clean_data.py`, with study states in `states.py`); they write the same
+two covariate files, and `20-plot_clean_data.py` makes the population and SNAP plots in
+`30-Exported_Files/10-Plots/`.
+
+Notes on the covariates (Laura):
+
+- PEP is used instead of the ACS because the ACS 1-year skips counties under 65,000 people and
+  the ACS 5-year starts in 2009 and averages five years together.
+- PEP race columns are "race alone"; `hispanic_pop` overlaps them and should not be added to the race totals.
+- In the PEP 2000–2010 file the all-ages total is `AGEGRP == 99`; in the 2010–2019 file it is `AGEGRP == 0`.
+- Old Dade County, FL (`12025`) is dropped from the SNAP data; it is Miami-Dade (`12086`) for all study years.
 
 ## How to run
 
@@ -86,7 +98,16 @@ within their state), so no single large state dominates the control line.
 **Montana will likely be replaced:** its small counties are suppressed in most years, so it
 contributes almost nothing to Washington's death comparison.
 
-- Death outcome: *TBD*
+**Rhode Island is a weak comparison for Florida in size and variety:** 5 counties and about
+1 million people, versus Florida's 67 counties and about 19 million. With equal state weights
+it counts for a full third of Florida's control line, so a few Rhode Island counties carry a
+lot of weight, especially for deaths, where only counties reporting every year are used.
+
+- Death outcome: unintentional drug overdose deaths per 100,000 (D1), using only counties
+  with a reported count in every year of the window. Suppressed counts are not filled in.
+- Florida passed follow-up measures in 2011 (statewide raids, mandated dispenser reporting) and
+  2012 (wholesale distribution rules), inside its window.
+- Washington already had a 2007 prescribing guideline, so its pre-period is not policy-free.
 
 ### How the controls were chosen
 

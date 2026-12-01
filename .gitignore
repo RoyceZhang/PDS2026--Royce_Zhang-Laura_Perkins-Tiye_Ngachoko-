@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 .DS_Store
 .env
+.Rhistory
 .venv/
 *.zip
 *.ZIP
@@ -13,7 +14,8 @@ data/raw/
 # raw source downloads (never committed; only cleaned parquet goes to GitHub)
 00-Source_Data/laus/
 00-Source_Data/shapes/
-00-Source_Data/pep/          # Census population files cached by prepare_covariates.py
+# Census population files cached by prepare_covariates.py
+00-Source_Data/pep/
 *.xlsx
 *.xls
 
