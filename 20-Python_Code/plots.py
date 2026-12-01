@@ -18,7 +18,7 @@ Figures (report set)
     controls_relative_* each state vs. its own pre-policy average (window / long = from 2006) -> appendix
     controls_actual_*   same states, actual per-person levels                                -> memo
     covariate_*        unemployment, treated vs. controls                     -> appendix
-    drugs_by_state     exploratory: shipments by drug type
+    drugs_<state>      exploratory: shipments by drug type, treated state + its controls
     (maps.py makes the before/after shipment maps)
 
 Figures REMOVED from the code (team decision, Nov 2026) -- not used in the report:
@@ -27,6 +27,8 @@ Figures REMOVED from the code (team decision, Nov 2026) -- not used in the repor
                                   replaced by controls_relative_* / controls_actual_*
     split_mme_per_capita_*_deaths split by shipments for the deaths outcome: bands too wide
     split_snap_rate_*             split by SNAP rate: noisy, not required
+    drugs_by_state                all 8 states in one figure: too long to read; split into
+                                  drugs_FL / drugs_WA
     (maps.py) SNAP before/after maps and the death-coverage map -- see maps.py
 If old PNGs with these names are still in 30-Exported_Files/figures/, they are leftovers.
 
@@ -75,6 +77,9 @@ WEIGHTING = "state"
 SHIP = "mme_per_capita"                      # morphine mg equivalent per person per year
 DEATH = "unintentional_overdose_death_rate"  # D1 deaths per 100,000
 OUTCOMES = {SHIP: "MME mg per person", DEATH: "Deaths per 100,000"}       # short axis labels
+TITLES = {SHIP: "opioid shipments per person (MME)",                     # short names for
+          DEATH: "unintentional overdose deaths per 100,000",              # figure titles:
+          "unemployment_rate": "unemployment rate"}                        # "<State>: <title>"
 MEASURES = {SHIP: "Opioid shipments, morphine mg equivalent (MME) per person",  # full names
             DEATH: "Unintentional drug-overdose deaths per 100,000 people",     # for subtitles
             "unemployment_rate": "Unemployment rate (%)",
@@ -421,15 +426,16 @@ def plot_did(df, name, outcome, out, treated_only=False):
     # 3) title + file name depend on the figure type
     is_covariate = outcome not in OUTCOMES                      # e.g. unemployment
     if treated_only:
-        kind, prefix = "pre-post", "prepost"
+        kind, prefix = "Pre-post", "prepost"
     elif is_covariate:
-        kind, prefix = "treated vs. controls", "covariate"
+        kind, prefix = f"{p['state']} vs. its control states", "covariate"
     else:
-        kind, prefix = "difference-in-differences", "did"
+        kind, prefix = "Difference-in-differences", "did"
     finish(fig, out / f"{prefix}_{p['state']}_{outcome}.png",
-           title=f"{name}: {kind}",
-           subtitle=f"{MEASURES[outcome]}, {p['window'][0]}–{p['window'][1]}. "
-                    f"Lines: trend with 95% band; dots: yearly averages. {WEIGHT_TEXT}",
+           title=f"{name}: {TITLES[outcome]}",
+           subtitle=f"{kind}, {p['window'][0]}–{p['window'][1]}. "
+                    "Lines: trend with 95% band; dots: yearly averages."
+                    + ("" if treated_only else f" {WEIGHT_TEXT}"),
            note=death_note(df, d, name, outcome), source=source_line(outcome))
 
 
@@ -451,10 +457,9 @@ def plot_state_trends(df, name, outcome, out, kind, start=None):
     if kind == "relative":
         data = levels / levels.loc[pre_years].mean() * 100     # pre-policy average = 100
         ylabel = "Index"
-        subtitle = (f"{MEASURES[outcome]}, relative to each state's own "
-                    f"{pre_years[0]}–{pre_years[-1]} average (= 100)")
+        scale = f"; relative to each state's own {pre_years[0]}–{pre_years[-1]} average (= 100)"
     else:
-        data, ylabel, subtitle = levels, LABELS[outcome], MEASURES[outcome]
+        data, ylabel, scale = levels, LABELS[outcome], ""
 
     # 2) draw
     fig, ax = plt.subplots(figsize=(7, 4.4))
@@ -465,9 +470,9 @@ def plot_state_trends(df, name, outcome, out, kind, start=None):
     # 3) finish ('long' = starts before the study window)
     span = "long" if start < p["window"][0] else "window"
     finish(fig, out / f"controls_{kind}_{span}_{p['state']}_{outcome}.png",
-           title=f"{name}: {p['state']} vs. its control states, {start}–{p['window'][1]}"
-                 f"{pending_suffix(df, name)}",
-           subtitle=subtitle,
+           title=f"{name}: {TITLES[outcome]}",
+           subtitle=f"{p['state']} vs. its control states, {start}–{p['window'][1]}{scale}"
+                    f"{pending_suffix(df, name)}",
            note="Population-weighted across all counties with data in each year.",
            source=source_line(outcome))
 
@@ -499,9 +504,9 @@ def plot_split(df, name, outcome, out, split_col, split_label):
 
     # 3) finish
     finish(fig, out / f"split_{split_col}_{p['state']}_{outcome}.png",
-           title=f"{name}: difference-in-differences by {split_label}",
-           subtitle=f"{MEASURES[outcome]}. Counties split at the median {split_label} in {p['year'] - 1}. "
-                    f"{WEIGHT_TEXT}",
+           title=f"{name}: {TITLES[outcome]}",
+           subtitle=f"Difference-in-differences by {split_label}: counties split at the "
+                    f"{p['year'] - 1} median. {WEIGHT_TEXT}",
            note=death_note(df, d, name, outcome), source=source_line(outcome, split_col))
 
 
@@ -529,52 +534,59 @@ def plot_scatter(df, name, out):
 
     # 3) finish
     finish(fig, out / f"scatter_{p['state']}.png",
-           title=f"{name}: change in shipments vs. change in deaths, by county",
-           subtitle=f"Average {p['year']}–{p['window'][1]} minus average {p['window'][0]}–{p['year'] - 1}. "
-                    "Dot size = population.",
+           title=f"{name}: opioid shipments vs. overdose deaths",
+           subtitle=f"Change by county: average {p['year']}–{p['window'][1]} minus average "
+                    f"{p['window'][0]}–{p['year'] - 1}. Dot size = population.",
            note=coverage_note(df, d, name), source=source_line(SHIP, DEATH))
 
 
 def plot_drugs(df, drugs, out, top=6):
-    """Exploratory: shipments by drug, per person (left) and as a share of all MME (right),
-    one row per state. Dashed lines mark each treated state's year of intervention."""
+    """Exploratory: shipments by drug for one policy -- the treated state and its controls,
+    one row per state. Left: MME per person by drug. Right: each drug's share of all MME.
+    Makes one figure per policy (drugs_FL.png, drugs_WA.png); same drug colors in both."""
     if drugs is None:
         print("  (no drug file found; skipping drug plot)")
         return
 
-    # 1) data: every study state that is in the data, totals per state/year/drug
+    # 1) data: totals per state/year/drug for every study state, so the 'top' drugs and their
+    #    colors are the same in the Florida and Washington figures
     all_states = {s for p in POLICIES.values() for s in [p["state"], *p["controls"]]}
-    states = sorted(all_states & set(df["state"]))
-    tot, drug_order = drug_totals(df, drugs, states, top)
+    tot, drug_order = drug_totals(df, drugs, sorted(all_states & set(df["state"])), top)
     colors = dict(zip(drug_order, plt.get_cmap("tab10").colors))
-    yoi = {p["state"]: p["year"] for p in POLICIES.values()}
 
-    # 2) draw: one row per state -- lines per drug (left), stacked shares (right)
-    fig, axes = plt.subplots(len(states), 2, figsize=(12, 2.4 * len(states)), sharex=True)
-    axes = np.atleast_2d(axes)
-    for i, st in enumerate(states):
-        per_cap = (tot[tot["state"] == st].pivot(index="year", columns="drug", values="per_cap")
-                   .fillna(0).astype("float64"))                # plain floats for matplotlib
-        share = per_cap.div(per_cap.sum(axis=1), axis=0)
-        for drug in per_cap.columns:
-            axes[i, 0].plot(per_cap.index, per_cap[drug], color=colors[drug], lw=1.8, label=drug.title())
-        axes[i, 1].stackplot(share.index, share.T.values, colors=[colors[c] for c in share.columns])
-        axes[i, 1].set_ylim(0, 1)
-        axes[i, 1].grid(False)
-        axes[i, 0].set_ylabel(st, rotation=0, ha="right", va="center", fontweight="semibold")
-        if st in yoi:                                           # policy line for FL / WA
-            for ax in axes[i]:
-                policy_line(ax, yoi[st], label=(ax is axes[i, 0]))
-    axes[0, 0].set_title("MME mg per person, by drug", loc="left")
-    axes[0, 1].set_title("Share of total MME", loc="left")
-    axes[0, 0].legend(ncol=2)
+    for name, p in POLICIES.items():
+        states = [s for s in [p["state"], *p["controls"]] if s in set(tot["state"])]
 
-    # 3) finish
-    finish(fig, out / "drugs_by_state.png",
-           title="Opioid shipments by drug type (exploratory)",
-           subtitle="Dashed line = year of intervention (FL 2010, WA 2012).",
-           note="Fentanyl here = prescription fentanyl (e.g. patches), not illicit fentanyl.",
-           source=source_line(SHIP))
+        # 2) draw: one row per state (treated first) -- lines per drug, stacked shares
+        fig, axes = plt.subplots(len(states), 2, figsize=(12, 2.4 * len(states)), sharex=True)
+        axes = np.atleast_2d(axes)
+        for i, st in enumerate(states):
+            per_cap = (tot[tot["state"] == st].pivot(index="year", columns="drug", values="per_cap")
+                       .fillna(0).astype("float64"))            # plain floats for matplotlib
+            share = per_cap.div(per_cap.sum(axis=1), axis=0)
+            for drug in per_cap.columns:
+                axes[i, 0].plot(per_cap.index, per_cap[drug], color=colors[drug], lw=1.8,
+                                label=drug.title())
+            axes[i, 1].stackplot(share.index, share.T.values, colors=[colors[c] for c in share.columns])
+            axes[i, 1].set_ylim(0, 1)
+            axes[i, 1].grid(False)
+            axes[i, 0].set_ylabel(st, rotation=0, ha="right", va="center", fontweight="semibold",
+                                  color=TREAT_COLOR if st == p["state"] else TEXT)
+            for ax in axes[i]:                                  # policy year on every row
+                policy_line(ax, p["year"], label=(i == 0 and ax is axes[i, 0]))
+        axes[0, 0].set_title("MME mg per person, by drug", loc="left")
+        axes[0, 1].set_title("Share of total MME", loc="left")
+        handles, labels = axes[0, 0].get_legend_handles_labels()  # legend outside, right of the shares
+        axes[0, 1].legend(handles, labels, loc="upper left", bbox_to_anchor=(1.02, 1), frameon=False)
+
+        # 3) finish
+        finish(fig, out / f"drugs_{p['state']}.png",
+               title=f"{name}: opioid shipments per person (MME), by drug",
+               subtitle=f"Exploratory. {p['state']} (top row) vs. its control states; "
+                        f"dashed line = policy year ({p['year']}).",
+               note="Fentanyl here = prescription fentanyl (e.g. patches), not illicit fentanyl. "
+                    "Buprenorphine (and some methadone) is used to treat opioid addiction, not pain.",
+               source=source_line(SHIP))
 
 
 # =============================================================================================

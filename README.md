@@ -12,26 +12,26 @@ Team: Royce Zhang, Laura Perkins, Tiye Ngachoko
 
 ## Repository layout
 
-| Folder | Contents |
-|---|---|
-| `00-Source_Data/` | Small raw inputs only. Large raw files (ARCOS ZIP, mortality text files, LAUS Excel, map boundaries) stay local and are git-ignored |
-| `10-Clean_Data/` | Cleaned and merged Parquet files (tracked with Git LFS) |
-| `20-Python_Code/` | All scripts; options and details are in the comment at the top of each file |
-| `30-Exported_Files/` | Data quality report and figures |
-| `90-Writeups/` | Backwards design and report drafts |
-| `data_dictionary.md` | Every column in the merged panel: units, source, meaning of missing values |
+| Folder                 | Contents                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `00-Source_Data/`    | Small raw inputs only. Large raw files (ARCOS ZIP, mortality text files, LAUS Excel, map boundaries) stay local and are git-ignored |
+| `10-Clean_Data/`     | Cleaned and merged Parquet files (tracked with Git LFS)                                                                             |
+| `20-Python_Code/`    | All scripts; options and details are in the comment at the top of each file                                                         |
+| `30-Exported_Files/` | Data quality report and figures                                                                                                     |
+| `90-Writeups/`       | Backwards design and report drafts                                                                                                  |
+| `data_dictionary.md` | Every column in the merged panel: units, source, meaning of missing values                                                          |
 
 ## Data
 
-| Dataset | Source | Clean file (`10-Clean_Data/`) | Script | Owner |
-|---|---|---|---|---|
-| Opioid shipments | Washington Post ARCOS, 2006–2019 | `arcos_county_year.parquet`, `arcos_county_year_drug.parquet` | `clean_arcos.py` | Royce |
-| Overdose deaths | US Vital Statistics (course extract), 2003–2015 | `mortality_county_year*.parquet` | `clean_mortality.py` | Royce |
-| County crosswalk | NBER county FIPS file | `county_crosswalk.parquet` | `build_crosswalk.py` | Royce |
-| Population and race | Census Population Estimates (PEP) | `pep_county_race_2006_2015.parquet` | `prepare_covariates.py` | Laura, Royce |
-| SNAP recipients | Census SAIPE | `saipe_snap_2006_2015.parquet` | `prepare_covariates.py` | Laura, Royce |
-| Unemployment | BLS LAUS annual averages | `laus_county_year.parquet` | `clean_laus.py` | Tiye |
-| **Merged panel** | all of the above, joined on `fips` + `year` | `merged_county_year*.parquet` | `merge_data.py` | Royce |
+| Dataset                | Source                                           | Clean file (`10-Clean_Data/`)                                   | Script                    | Owner        |
+| ---------------------- | ------------------------------------------------ | ----------------------------------------------------------------- | ------------------------- | ------------ |
+| Opioid shipments       | Washington Post ARCOS, 2006–2019                | `arcos_county_year.parquet`, `arcos_county_year_drug.parquet` | `clean_arcos.py`        | Royce        |
+| Overdose deaths        | US Vital Statistics (course extract), 2003–2015 | `mortality_county_year*.parquet`                                | `clean_mortality.py`    | Royce        |
+| County crosswalk       | NBER county FIPS file                            | `county_crosswalk.parquet`                                      | `build_crosswalk.py`    | Royce        |
+| Population and race    | Census Population Estimates (PEP)                | `pep_county_race_2006_2015.parquet`                             | `prepare_covariates.py` | Laura, Royce |
+| SNAP recipients        | Census SAIPE                                     | `saipe_snap_2006_2015.parquet`                                  | `prepare_covariates.py` | Laura, Royce |
+| Unemployment           | BLS LAUS annual averages                         | `laus_county_year.parquet`                                      | `clean_laus.py`         | Tiye         |
+| **Merged panel** | all of the above, joined on `fips` + `year`  | `merged_county_year*.parquet`                                   | `merge_data.py`         | Royce        |
 
 All files use lowercase column names and a 5-digit text `fips`. The merged panel covers 8 states
 (CA, FL, HI, MD, MT, PA, RI, WA): 321 counties × 10 years = 3,210 county-years.
@@ -68,14 +68,17 @@ python 20-Python_Code/plots.py
 python 20-Python_Code/maps.py                  # add --interactive for HTML maps with a year slider
 ```
 
+What each figure shows, which go in the memo vs. the appendix, and the caveats behind them:
+`30-Exported_Files/figures/FIGURES.md`.
+
 ## Study design
 
 *Still being decided -- update as the team settles each item.*
 
-| Treated | Year of intervention | Window | Control states |
-|---|---|---|---|
-| FL | 2010 | 2007–2013 | RI, MD, PA |
-| WA | 2012 | 2009–2015 | CA, MT, MN |
+| Treated | Year of intervention | Window     | Control states |
+| ------- | -------------------- | ---------- | -------------- |
+| FL      | 2010                 | 2007–2013 | RI, MD, PA     |
+| WA      | 2012                 | 2009–2015 | CA, MT, MN     |
 
 In the figures, each control state counts equally (counties are population-weighted
 within their state), so no single large state dominates the control line.
@@ -120,8 +123,8 @@ Notes for the report: Minnesota authorized a prescribing improvement program in 
   overdose deaths were coded as undetermined intent; see the data quality report.
 - California updated its opioid prescribing guidelines in 2014, inside Washington's 2009–2015
   window. It is kept as a control in this draft; results for WA should be read with that in mind.
-- Kalawao County, HI has no SNAP or unemployment data; several small Montana counties
-  have no recorded shipments in some or all years (see the data quality report).
+- Several small Montana counties have no recorded shipments in some or all years
+  (see the data quality report).
 - Death data cover all drug overdoses, not opioids specifically.
 - Shipments measure supply to pharmacies and practitioners, not prescriptions filled.
 

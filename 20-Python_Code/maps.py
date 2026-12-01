@@ -31,7 +31,7 @@ from matplotlib.collections import PolyCollection
 from matplotlib.colors import Normalize
 
 # Shared settings and look: importing plots also applies its STYLE (font, sizes, colors)
-from plots import (DEATH, LABELS, MEASURES, OUT, POLICIES, REPO, SHIP, SIZE, SUBTLE, TEXT,
+from plots import (DEATH, LABELS, OUT, POLICIES, REPO, SHIP, SIZE, SUBTLE, TEXT, TITLES,
                    load, source_line)
 
 # FIPS code of every study state (treated + controls), used to pick their county shapes
@@ -179,9 +179,10 @@ def map_before_after(df, shapes, name, out, col=SHIP, cmap="OrRd"):
     # 3) finish
     pending_text = f" ({', '.join(pending)} not in data yet)" if pending else ""
     finish_map(fig, out / f"map_before_after_{col}_{p['state']}.png",
-               title=f"{name}: opioid shipments before vs. after the {p['year']} policy{pending_text}",
-               subtitle=f"{MEASURES[col]}. County averages, {p['window'][0]}–{p['year'] - 1} "
-                        f"vs. {p['year']}–{p['window'][1]}. Grey = no data.",
+               title=f"{name}: {TITLES[col]}",
+               subtitle=f"Before vs. after the {p['year']} policy: county averages "
+                        f"{p['window'][0]}–{p['year'] - 1} vs. {p['year']}–{p['window'][1]}. "
+                        f"Grey = no data.{pending_text}",
                source=source_line(col))
 
 
