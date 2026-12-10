@@ -10,6 +10,16 @@ using one row per **county-year** (2006–2015).
 
 Team: Royce Zhang, Laura Perkins, Tiye Ngachoko
 
+## Final memo candidate for group review
+
+[Open the final Word report](90-Writeups/Opioid_Policy_Memo_Final.docx).
+The full-county mortality bounds and the common unintentional-plus-undetermined
+definition are **proposed final specifications pending group approval**.
+
+- [Methodological decisions and sensitivity checks](90-Writeups/Methodological_Decisions.md)
+- [Reproduction commands and model definitions](90-Writeups/did_models.md)
+- [Mortality sensitivity results](30-Exported_Files/20-Models/mortality_sensitivity_results.csv)
+
 ## Repository layout
 
 | Folder                 | Contents                                                                                                                            |
@@ -85,7 +95,7 @@ What each figure shows, which go in the memo vs. the appendix, and the caveats b
 
 ## Study design
 
-*Still being decided -- update as the team settles each item.*
+The specifications below describe the final memo candidate for group review.
 
 | Treated | Year of intervention | Window     | Control states |
 | ------- | -------------------- | ---------- | -------------- |
@@ -96,15 +106,16 @@ In the figures, counties are weighted by population, so every person counts the 
 (changed from equal state weights after rough-draft feedback). Large states (California,
 Pennsylvania) carry most of the weight in their control lines.
 
-**Montana will likely be replaced:** its small counties are suppressed in most years, so it
-contributes almost nothing to Washington's death comparison.
+Montana remains in Washington's primary comparison. Omitted death counts widen its mortality
+range, especially in counties with small populations.
 
 **Rhode Island is small compared with Florida:** 5 counties and about 1 million people,
 versus Florida's 67 counties and about 19 million. With population weights it now carries
 little weight in Florida's control line.
 
-- Death outcome: unintentional drug overdose deaths per 100,000 (D1), using only counties
-  with a reported count in every year of the window. Suppressed counts are not filled in.
+- Death outcome: unintentional and undetermined-intent drug-overdose deaths (D1 + D4) per
+  100,000. All counties are included and each omitted category contributes a 0–9 count range.
+  See [mortality methods and reproducing the results](90-Writeups/did_models.md).
 - Florida passed follow-up measures in 2011 (statewide raids, mandated dispenser reporting) and
   2012 (wholesale distribution rules), inside its window.
 - Washington already had a 2007 prescribing guideline, so its pre-period is not policy-free.
@@ -137,11 +148,10 @@ Notes for the report: Minnesota authorized a prescribing improvement program in 
 
 ## Limitations
 
-*To be completed.* Known so far:
-
-- Death counts below 10 are suppressed in the source; no imputation is done.
-- Maryland's unintentional (D1) death rate looks unusually low, likely because many of its
-  overdose deaths were coded as undetermined intent; see the data quality report.
+- Mortality ranges allow declines and increases in either case. Alternative point estimates
+  depend on county reporting or imputation assumptions.
+- The primary comparison retains Maryland and uses the same combined outcome in all states
+  to reduce sensitivity to differences in the two intent classifications.
 - California updated its opioid prescribing guidelines in 2014, inside Washington's 2009–2015
   window. It is kept as a control in this draft; results for WA should be read with that in mind.
 - Several small Montana counties have no recorded shipments in some or all years

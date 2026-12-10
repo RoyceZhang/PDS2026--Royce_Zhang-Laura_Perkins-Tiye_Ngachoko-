@@ -1,5 +1,15 @@
 # Figure guide (memo and appendix)
 
+## Mortality figures in the final memo candidate
+
+`mortality/` contains the six population-weighted D1 + D4 figures used in
+Figure 2 and Appendices A1 and A2. Regenerate them with
+`20-Python_Code/plot_mortality.py` after running the mortality analysis.
+The shaded regions are feasible death rates under the release rule. Every
+county appears in the denominator, including Maryland and Montana.
+The D1-only plots documented below are retained for review of the old
+specification. The shipment figures below are still used in the memo.
+
 What each figure shows, a suggested caption, what it tells us, and what to be careful about.
 Figures are made by `20-Python_Code/plots.py` and `20-Python_Code/maps.py`; rerun them after any
 data or design change and update this guide if a result changes.
@@ -49,10 +59,8 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
   per 100,000). After 2010, Florida's rate fell to about 10.5 while the control states rose to about 19.
 - **Careful:**
   - **Maryland drops out of this figure:** none of its 24 counties report D1 deaths in every
-    year, so the control line is really Rhode Island and Pennsylvania. **Rhode Island's 3
-    counties are half of the control line.**
-  - The rise in the control states after 2010 matches the national shift to heroin and
-    fentanyl deaths, so part of the gap is the controls getting worse, not only Florida improving.
+    year, so the control line uses reporting counties in Rhode Island and Pennsylvania,
+    weighted by population.
 
 ### 3. Washington shipments: difference-in-differences
 
