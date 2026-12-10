@@ -10,11 +10,6 @@ Static maps (30-Exported_Files/figures/):
 Interactive (30-Exported_Files/figures/interactive/):
     map_<column>.html                             drag the slider for years, hover for numbers
 
-Maps REMOVED from the code (team decision, Nov 2026) -- not used in the report:
-    map_before_after_snap_rate_*   SNAP rose everywhere in the recession, so the change
-                                   doesn't reflect the policy
-    map_deaths_coverage.png        its numbers already appear in every death figure's footnote
-
 Needs geopandas (to read county boundaries) and plotly (interactive only):
     conda install -c conda-forge geopandas plotly
 The Census county boundary file is downloaded once to 00-Source_Data/shapes/ (git-ignored).
