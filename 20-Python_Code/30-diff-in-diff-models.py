@@ -102,7 +102,9 @@ def fill_suppressed(panel, fill="mid"):
         )
         filled = deaths.fillna(expected).astype("Int64")
     df["unintentional_overdose_deaths"] = filled
-    df["unintentional_overdose_death_rate"] = filled / df["population"] * 100_000
+    df["unintentional_overdose_death_rate"] = (
+        filled / df["population"] * 100_000
+    ).astype("float64")
     return df
 
 
@@ -212,6 +214,13 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
+        "--deaths",
+        choices=["mid", "low", "high", "none"],
+        default="mid",
+        help="how to fill suppressed death counts (0-9): mid = state rate x population, "
+        "low = 0, high = 9, none = drop missing county-years (default: mid)",
+    )
+    parser.add_argument(
         "--unweighted",
         action="store_true",
         help="OLS instead of population-weighted WLS",
@@ -220,6 +229,8 @@ def main():
     weighted = not args.unweighted
 
     panel = load_panel()
+    if args.deaths != "none":
+        panel = fill_suppressed(panel, fill=args.deaths)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     coefs, contrasts, sample = [], [], []
@@ -263,7 +274,7 @@ def main():
             print(f"\n=== {treated} | {outcome_label} | spec 2 ===")
             print(res2.summary().tables[1])
 
-    tag = "weighted" if weighted else "unweighted"
+    tag = f"deaths-{args.deaths}_{'weighted' if weighted else 'unweighted'}"
     files = {
         f"did_coefficients_{tag}.csv": pd.concat(coefs, ignore_index=True),
         f"did_contrasts_{tag}.csv": pd.concat(contrasts, ignore_index=True),

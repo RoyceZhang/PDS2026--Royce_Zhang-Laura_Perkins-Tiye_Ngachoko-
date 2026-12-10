@@ -1,0 +1,9 @@
+treated,outcome,spec,county_years,counties,counties_possible,states
+FL,mme_per_capita,1_levels,1627,163,163,"FL, RI, MD, PA"
+FL,mme_per_capita,2_levels_trends,1627,163,163,"FL, RI, MD, PA"
+FL,unintentional_overdose_death_rate,1_levels,1630,163,163,"FL, RI, MD, PA"
+FL,unintentional_overdose_death_rate,2_levels_trends,1630,163,163,"FL, RI, MD, PA"
+WA,mme_per_capita,1_levels,2351,238,240,"WA, CA, MT, MN"
+WA,mme_per_capita,2_levels_trends,2351,238,240,"WA, CA, MT, MN"
+WA,unintentional_overdose_death_rate,1_levels,2400,240,240,"WA, CA, MT, MN"
+WA,unintentional_overdose_death_rate,2_levels_trends,2400,240,240,"WA, CA, MT, MN"
