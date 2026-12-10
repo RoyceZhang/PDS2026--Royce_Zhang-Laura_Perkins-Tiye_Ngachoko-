@@ -14,6 +14,7 @@ data/raw/
 # raw source downloads (never committed; only cleaned parquet goes to GitHub)
 00-Source_Data/laus/
 00-Source_Data/shapes/
+arcos_all.zip
 # Census population files cached by prepare_covariates.py
 00-Source_Data/pep/
 *.xlsx
