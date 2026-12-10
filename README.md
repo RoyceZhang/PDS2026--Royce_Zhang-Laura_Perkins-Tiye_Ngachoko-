@@ -1,97 +1,152 @@
-# Project Overview
+> This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
 
-Measure the effect of a series of policy changes designed to limit opioid abuse on:
-- opioid drug prescriptions
-- mortality from drug overdoses
+# Opioid prescribing policies: effect on shipments and overdose deaths
 
-Unit of observation = counties per year
+**Question:** What was the effect of opioid prescribing regulations in Florida (2010) and
+Washington (2012) on (1) the volume of opioids shipped and (2) drug overdose deaths?
 
-## Project goals
+**Approach:** pre-post and difference-in-differences comparisons against control states,
+using one row per **county-year** (2006–2015).
 
-What is the effect of opioid drug prescription regulations on:
+Team: Royce Zhang, Laura Perkins, Tiye Ngachoko
 
-- the volume of opioids prescribed
-- drug overdose deaths
+## Repository layout
 
-## Assigned tasks
+| Folder                 | Contents                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `00-Source_Data/`    | Small raw inputs only. Large raw files (ARCOS ZIP, mortality text files, LAUS Excel, map boundaries) stay local and are git-ignored |
+| `10-Clean_Data/`     | Cleaned and merged Parquet files (tracked with Git LFS)                                                                             |
+| `20-Python_Code/`    | All scripts; options and details are in the comment at the top of each file                                                         |
+| `30-Exported_Files/` | Data quality report and figures                                                                                                     |
+| `90-Writeups/`       | Backwards design and report drafts                                                                                                  |
+| `data_dictionary.md` | Every column in the merged panel: units, source, meaning of missing values                                                          |
 
-pre-post analysis and diff-in-diff analysis for both FL and WA
+## Data
 
-We want 8 graphs, one for each analysis in each state for opioid shipments and overdose deaths.
+| Dataset                | Source                                           | Clean file (`10-Clean_Data/`)                                   | Script                    | Owner        |
+| ---------------------- | ------------------------------------------------ | ----------------------------------------------------------------- | ------------------------- | ------------ |
+| Opioid shipments       | Washington Post ARCOS, 2006–2019                | `arcos_county_year.parquet`, `arcos_county_year_drug.parquet` | `clean_arcos.py`        | Royce        |
+| Overdose deaths        | US Vital Statistics (course extract), 2003–2015 | `mortality_county_year*.parquet`                                | `clean_mortality.py`    | Royce        |
+| County crosswalk       | NBER county FIPS file                            | `county_crosswalk.parquet`                                      | `build_crosswalk.py`    | Royce        |
+| Population and race    | Census Population Estimates (PEP)                | `pep_county_race_2006_2015.parquet`                             | `prepare_covariates.py` | Laura, Royce |
+| SNAP recipients        | Census SAIPE                                     | `saipe_snap_2006_2015.parquet`                                  | `prepare_covariates.py` | Laura, Royce |
+| Unemployment           | BLS LAUS annual averages                         | `laus_county_year.parquet`                                      | `clean_laus.py`         | Tiye         |
+| **Merged panel** | all of the above, joined on `fips` + `year`  | `merged_county_year*.parquet`                                   | `merge_data.py`         | Royce        |
 
-# Report plots
+All files use lowercase column names and a 5-digit text `fips`. The merged panel covers 8 states
+(CA, FL, MD, MN, MT, PA, RI, WA): 403 counties × 10 years = 4,030 county-years.
+`prepare_covariates.py` combines Laura's original population and SNAP scripts for all study states.
+Laura's original scripts are still in `20-Python_Code/` (`10-subset_nber.py`, `15-import_pep.py`,
+`17-import_snap.py`, `20-plot_clean_data.py`, with study states in `states.py`); they write the same
+two covariate files, and `20-plot_clean_data.py` makes the population and SNAP plots in
+`30-Exported_Files/10-Plots/`.
 
-*Report plots should include standard error bands!*
+Notes on the covariates (Laura):
 
-- Difference-in-Difference plots
-
-# Data
-
-## Requirements
-
-- opioid prescriptions
-    - from a provided dataset on all prescription opioid drug shipments in the US from 2006 to 2019
-    - Royce cleaned this data
-- drug overdose mortality
-    - from a provided dataset on US Vital Statistics from 2003 to 2015
-    - **NOTICE** if a category has less than 10, the data does not appear (this includes 0 counts) so counties with low death counts will not appear for that year and counties with low overdose deaths  will not include that statistic
-
-## Control variables (2006–2015, all five states)
-
-| Data | Source | Clean file |
-|---|---|---|
-| County population by race | Census Population Estimates Program (PEP): 2000–2010 intercensal + Vintage 2019 county characteristics files | `pep_county_race_2006_2015.parquet` |
-| SNAP recipients (July of each year) | Census SAIPE model input data (`cntysnap`) | `saipe_snap_2006_2015.parquet` |
-
-- PEP was used instead of the ACS because the ACS 1-year skips counties under 65,000 people and the ACS 5-year starts in 2009 and averages five years together.
+- PEP is used instead of the ACS because the ACS 1-year skips counties under 65,000 people and
+  the ACS 5-year starts in 2009 and averages five years together.
 - PEP race columns are "race alone"; `hispanic_pop` overlaps them and should not be added to the race totals.
 - In the PEP 2000–2010 file the all-ages total is `AGEGRP == 99`; in the 2010–2019 file it is `AGEGRP == 0`.
 - Old Dade County, FL (`12025`) is dropped from the SNAP data; it is Miami-Dade (`12086`) for all study years.
-- All files use a 5-digit text `county_fips` (leading zeros kept) for merging.
 
-## Pipeline
+## How to run
 
-| Script | Output |
-|---|---|
-| `20-Python_Code/10-subset_nber.py` | `10-Clean_Data/nber.parquet` — FL/WA county FIPS crosswalk; fills missing state/county codes from `county_fips` |
-| `20-Python_Code/15-import_pep.py` | `10-Clean_Data/pep_county_race_2006_2015.parquet` (downloads from census.gov) |
-| `20-Python_Code/17-import_snap.py` | `10-Clean_Data/saipe_snap_2006_2015.parquet` (reads `00-Source_Data/saipe_snap.csv`) |
-| `20-Python_Code/20-clean_data_plots.py` | Population, SNAP count, and SNAP share plots in `30-Exported_Files/10-Plots/` |
+Python 3.10+, from the project root:
 
-Run scripts from the project root folder so the relative paths resolve.
+```bash
+pip install -r requirements.txt
+git lfs pull                                   # get the Parquet files
+```
 
-# States
+Steps 1–4 rebuild the clean data and only need to be run if a source changes.
+The clean files are already in `10-Clean_Data/`.
 
-**Required States**
+```bash
+# 1. covariates
+python 20-Python_Code/prepare_covariates.py --snap-input 00-Source_Data/saipe_snap.csv --pep-dir 00-Source_Data/pep
+python 20-Python_Code/clean_laus.py            # see top of file: BLS needs BLS_USER_AGENT set
 
-Florida and Washington
+# 2. crosswalk and outcomes (raw ARCOS ZIP / mortality files kept outside Git)
+python 20-Python_Code/build_crosswalk.py
+python 20-Python_Code/clean_mortality.py --input-dir "$MORTALITY_DIR"
+python 20-Python_Code/clean_arcos.py --input "$ARCOS_INPUT"   # ~30 min, streams the 245 GB ZIP
 
-**States for diff-in-diff comparison**
+# 3. merge and check
+python 20-Python_Code/merge_data.py
+python 20-Python_Code/validate_data.py
 
-*Candidates:*
+# 4. figures -> 30-Exported_Files/figures/
+python 20-Python_Code/plots.py
+python 20-Python_Code/maps.py                  # add --interactive for HTML maps with a year slider
+```
 
-- Florida (policy 2010): North Carolina, South Carolina, Arizona (Virginia as a backup)
-- Washington (policy 2012): Arizona, California; Michigan, New Jersey, South Carolina if pre-trends match
+What each figure shows, which go in the memo vs. the appendix, and the caveats behind them:
+`30-Exported_Files/figures/FIGURES.md`.
 
-*Choices and reasoning*
+## Study design
 
-- **North Carolina** is the comparison state used in published evaluations of Florida's pill mill laws: similar pre-2010 overdose trends and no pain clinic law, PDMP, or major opioid policy during the study period.
-- **Arizona, California, Michigan, New Jersey, South Carolina** were the comparison states in a published diff-in-diff of Washington's opioid prescribing guideline.
-- **Excluded:**
-    - states with their own pill mill / pain clinic laws in the window (TX, LA, OH, KY, TN, WV, MS, AL)
-    - Georgia and Alabama for FL, because pill mills moved there after Florida's crackdown (spillover)
-    - Oregon for WA, because its PDMP went live in Sept 2011; Idaho for WA because of border spillover
-    - Colorado and Utah for WA, because they adopted similar prescribing guidelines
-- Final choice depends on parallel pre-policy trends in our own shipment and mortality data.
+*Still being decided -- update as the team settles each item.*
 
-**Do not work with Alaska.** This is due to state restructuring of counties during 
+| Treated | Year of intervention | Window     | Control states |
+| ------- | -------------------- | ---------- | -------------- |
+| FL      | 2010                 | 2007–2013 | RI, MD, PA     |
+| WA      | 2012                 | 2009–2015 | CA, MT, MN     |
 
-# Things to do:
+In the figures, each control state counts equally (counties are population-weighted
+within their state), so no single large state dominates the control line.
 
-- Develop a strategy for dealing with missing values in data
-    - do **NOT** fill all 10s, fill all 0s, fill with average mortality counts
-- Discuss what years we will look at
-    - FL legislation: 2010 - main policy, 2011 - statewide raids & mandated dispensor reporting, 2012 - expanded wholesale distribution regulations
-    - WA legislation: 2012 - main policy (rules effective Jan 2, 2012); note WA already had a 2007 prescribing guideline, so the pre-period is not policy-free
-- Check pre-policy trends for each candidate comparison state before finalizing
-- Merge PEP population with mortality and shipment data to compute per-capita rates
+**Montana will likely be replaced:** its small counties are suppressed in most years, so it
+contributes almost nothing to Washington's death comparison.
+
+**Rhode Island is a weak comparison for Florida in size and variety:** 5 counties and about
+1 million people, versus Florida's 67 counties and about 19 million. With equal state weights
+it counts for a full third of Florida's control line, so a few Rhode Island counties carry a
+lot of weight, especially for deaths, where only counties reporting every year are used.
+
+- Death outcome: unintentional drug overdose deaths per 100,000 (D1), using only counties
+  with a reported count in every year of the window. Suppressed counts are not filled in.
+- Florida passed follow-up measures in 2011 (statewide raids, mandated dispenser reporting) and
+  2012 (wholesale distribution rules), inside its window.
+- Washington already had a 2007 prescribing guideline, so its pre-period is not policy-free.
+
+### How the controls were chosen
+
+Script: `20-Python_Code/select_controls.py` (Royce). Inputs and the dated policy
+exclusion log are in `00-Source_Data/control_mme_state_year.csv` and
+`00-Source_Data/control_policy_exclusions.csv`.
+
+1. **Shipment trend per state.** For each state, shipments per person (MME) in each
+   pre-policy year (FL 2006–2009, WA 2006–2011), using counties with data in every
+   year and covering at least 95% of the state's population.
+2. **Compare shapes, not levels.** Each state's own pre-policy average is subtracted, so
+   values are "mg per person above or below its usual level".
+3. **Fit score (RMSE).** The typical yearly gap between a candidate's trend and the
+   treated state's trend; lower = closer. A group's trend is the equal-weight average
+   of its states.
+4. **Policy screen.** Candidates with overlapping opioid-supply policies inside the
+   window were removed (e.g. KY, DE, WV for Florida), using Lee et al. (2021),
+   *JAMA Network Open*, supplement eTable 7. Alaska, Texas and D.C. were excluded up front.
+5. **Pick the closest remaining states.** Florida: RI, MD, PA.
+   Washington: CA, MT and MN. MN and HI fit almost equally well (2006–2011 RMSE 20.45
+   vs. 20.90); MN was chosen for its many more counties and reported deaths
+   (65 vs. 19 observed county-years).
+
+Notes for the report: Minnesota authorized a prescribing improvement program in 2015
+(guidelines released 2018), the last year of Washington's window; Rhode Island's
+2015 mandatory PDMP check falls after Florida's window (ends 2013).
+
+## Limitations
+
+*To be completed.* Known so far:
+
+- Death counts below 10 are suppressed in the source; no imputation is done.
+- Maryland's unintentional (D1) death rate looks unusually low, likely because many of its
+  overdose deaths were coded as undetermined intent; see the data quality report.
+- California updated its opioid prescribing guidelines in 2014, inside Washington's 2009–2015
+  window. It is kept as a control in this draft; results for WA should be read with that in mind.
+- Several small Montana counties have no recorded shipments in some or all years
+  (see the data quality report).
+- Death data cover all drug overdoses, not opioids specifically.
+- Shipments measure supply to pharmacies and practitioners, not prescriptions filled.
+
+See `30-Exported_Files/data_quality_report.md` for coverage and matching details.
