@@ -101,6 +101,7 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
 | State trends, relative | `controls_relative_window_<ST>_<outcome>.png`          | Checks parallel pre-trends: do states change at the same pace before the policy? |
 | Longer history         | `controls_actual_long_*`, `controls_relative_long_*` | Same plots from 2006, for a longer pre-period                                    |
 | Drug types             | `drugs_<ST>.png`                                       | Shipments per person by drug, treated state (top row) and its controls           |
+| Without buprenorphine  | `did_<ST>_mme_per_capita_no_bup.png`                   | Does the shipment result hold for pain opioids only?                             |
 | Maps                   | `map_before_after_mme_per_capita_<ST>.png`             | County shipments before vs. after, and % change                                  |
 
 Notes for the appendix figures:
@@ -121,6 +122,12 @@ Notes for the appendix figures:
   not more pain prescribing (see caveats).
 - **Drug types, WA:** methadone falls steadily from 2007 while buprenorphine rises, which is part
   of why Washington's total looks flat.
+- **Without buprenorphine, FL:** the comparison states stay roughly flat after 2010 instead of
+  rising, and Florida still drops sharply, so Florida's shipment result does not depend on the
+  growth of addiction-treatment drugs.
+- **Without buprenorphine, WA:** still no clear change relative to controls, but Washington's
+  pain-opioid shipments were already falling from 2009 to 2011, before the 2012 rules. Rising
+  buprenorphine hid that decline in total shipments. Consistent with the phased rollout (2010 law).
 - **Pre-post plots** show only the treated state, so they can't separate the policy from
   national trends. That is why the DiD plots are the main result.
 

@@ -15,6 +15,8 @@ Figures (report set)
     controls_relative_* each state vs. its own pre-policy average (window / long = from 2006) -> appendix
     controls_actual_*   same states, actual per-person levels                                -> memo
     drugs_<state>      shipments per person by drug, treated state + its controls -> appendix
+    did_*_mme_per_capita_no_bup  shipments DiD without buprenorphine (addiction treatment)
+                       -- does the shipment result hold for pain opioids?           -> appendix
     (maps.py makes the before/after shipment maps)
 
 Deaths = unintentional drug-overdose deaths (D1). Many county-years are suppressed,
@@ -62,8 +64,11 @@ WEIGHTING = "population"
 
 SHIP = "mme_per_capita"                      # morphine mg equivalent per person per year
 DEATH = "unintentional_overdose_death_rate"  # D1 deaths per 100,000
+SHIP_NO_BUP = "mme_per_capita_no_bup"         # shipments without buprenorphine (an addiction-
+                                             # treatment drug, not a painkiller) -> appendix check
 OUTCOMES = {SHIP: "MME mg per person", DEATH: "Deaths per 100,000"}       # short axis labels
 TITLES = {SHIP: "opioid shipments per person (MME)",                     # short names for
+          SHIP_NO_BUP: "opioid shipments per person (MME), without buprenorphine",
           DEATH: "unintentional overdose deaths per 100,000",              # figure titles:
           "unemployment_rate": "unemployment rate"}                        # "<State>: <title>"
 MEASURES = {SHIP: "Opioid shipments, morphine mg equivalent (MME) per person",  # full names
@@ -71,11 +76,12 @@ MEASURES = {SHIP: "Opioid shipments, morphine mg equivalent (MME) per person",  
             "unemployment_rate": "Unemployment rate (%)",
             "snap_rate": "SNAP recipients as a share of population"}
 DEATH_OUTCOMES = {DEATH}
-LABELS = {**OUTCOMES, "unemployment_rate": "Unemployment rate (%)",
+LABELS = {**OUTCOMES, SHIP_NO_BUP: "MME mg per person", "unemployment_rate": "Unemployment rate (%)",
           "snap_rate": "SNAP recipients (share of pop.)"}
 
 # Data sources, printed at the bottom of every figure
 SOURCES = {SHIP: "DEA ARCOS via The Washington Post",
+           SHIP_NO_BUP: "DEA ARCOS via The Washington Post",
            DEATH: "CDC/NCHS Vital Statistics (course extract)",
            "population": "Census Population Estimates",
            "unemployment_rate": "BLS Local Area Unemployment Statistics",
@@ -85,7 +91,7 @@ SOURCES = {SHIP: "DEA ARCOS via The Washington Post",
 def source_line(*cols):
     """'Source: A; B; C.' for the given columns; per-person measures also cite population."""
     names = [SOURCES[c] for c in cols if c in SOURCES]
-    if any(c in (SHIP, DEATH, "snap_rate") for c in cols):
+    if any(c in (SHIP, SHIP_NO_BUP, DEATH, "snap_rate") for c in cols):
         names.append(SOURCES["population"])
     return "Source: " + "; ".join(dict.fromkeys(names)) + "."   # dict.fromkeys = de-duplicate
 
@@ -186,7 +192,20 @@ def load():
     # (52 county-years in small rural counties, mostly Montana; see data_quality_report.md)
     df[SHIP] = df[SHIP].fillna(0)
     drugs = pd.read_parquet(DRUGS) if DRUGS.exists() else None
-    return df, (plain_numbers(drugs) if drugs is not None else None)
+    if drugs is not None:
+        drugs = plain_numbers(drugs)
+        df[SHIP_NO_BUP] = df[SHIP] - buprenorphine_per_capita(df, drugs)
+    return df, drugs
+
+
+def buprenorphine_per_capita(df, drugs):
+    """Buprenorphine MME per person for each county-year row of df (0 where none was shipped).
+    Same units as mme_per_capita (= total_mme / population), so the two can be subtracted."""
+    is_bup = drugs["drug_name"].astype(str).str.upper().str.contains("BUPRENORPHINE")
+    b = drugs[is_bup]
+    bup = b.groupby([b["fips"].astype(str), b["year"]])["total_mme"].sum()
+    rows = pd.MultiIndex.from_arrays([df["fips"].astype(str), df["year"]])
+    return (bup.reindex(rows).fillna(0).to_numpy() / df["population"]).astype("float64")
 
 
 def policy_sample(df, name, outcome=None):
@@ -404,11 +423,8 @@ def plot_did(df, name, outcome, out, treated_only=False):
     ax.legend(loc="upper left")
 
     # 3) title + file name depend on the figure type
-    is_covariate = outcome not in OUTCOMES                      # e.g. unemployment
     if treated_only:
         kind, prefix = "Pre-post", "prepost"
-    elif is_covariate:
-        kind, prefix = f"{p['state']} vs. its control states", "covariate"
     else:
         kind, prefix = "Difference-in-differences", "did"
     finish(fig, out / f"{prefix}_{p['state']}_{outcome}.png",
@@ -522,6 +538,9 @@ def main():
                 plot_state_trends(df, name, outcome, out, kind)               # relative -> appendix
                 plot_state_trends(df, name, outcome, out, kind, start=2006)   # longer pre-period
 
+
+        if SHIP_NO_BUP in df:                                             # appendix check:
+            plot_did(df, name, SHIP_NO_BUP, out)                          # pain opioids only
 
     plot_drugs(df, drugs, out)                                            # appendix
 
