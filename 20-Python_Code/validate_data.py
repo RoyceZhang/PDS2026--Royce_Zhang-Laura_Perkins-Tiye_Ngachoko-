@@ -57,6 +57,15 @@ def validate(directory, report_path):
     absence = "\n".join(f"- {county_name}, {state}: {', '.join(str(int(y)) for y in group.year)}"
                          for (state, county_name), group in missing.groupby(["state", "county"]))
     controls = "\n".join(f"- {state}: {', '.join(comparisons)}" for state, comparisons in CONTROL_STATES.items())
+    # Reported unintentional (D1) vs. undetermined-intent (D4) overdose deaths by state.
+    # Some states (notably Maryland) coded many overdose deaths as "undetermined intent",
+    # so a D1-only death rate understates their overdoses. Sums are lower bounds (suppression).
+    intent = panel.groupby("state")[["unintentional_overdose_deaths", "undetermined_overdose_deaths"]].sum(min_count=1)
+    intent_rows = "\n".join(
+        f"| {state} | {row.unintentional_overdose_deaths:,.0f} | {row.undetermined_overdose_deaths:,.0f} | "
+        f"{row.undetermined_overdose_deaths / (row.unintentional_overdose_deaths + row.undetermined_overdose_deaths):.0%} |"
+        if row.notna().all() else f"| {state} | {row.unintentional_overdose_deaths} | {row.undetermined_overdose_deaths} | n/a |"
+        for state, row in intent.iterrows())
     covariate_gaps = panel.loc[panel.unemployment_rate.isna() | panel.snap_recipients.isna()]
     covariates = "\n".join(
         f"- {county_name}, {state}: {', '.join(str(int(y)) for y in group.year)}"
@@ -122,6 +131,20 @@ The explicitly labeled D1 alternative has {d1.overdose_deaths.notna().sum():,}
 observed unintentional **drug-overdose** counts. It is a separate endpoint and
 has not been selected as the group's final outcome. These data are not
 opioid-specific. Suppression-related selection remains a modeling concern.
+
+### Unintentional vs. undetermined intent
+
+The figures use unintentional (D1) deaths only. Maryland's D1 rate looks unusually low
+(about 2 per 100,000 in our figures, versus 10+ in the other states). A likely reason is
+that Maryland classified many drug-overdose deaths as undetermined intent (D4); the table
+below shows how the reported deaths split. Reported deaths 2006–2015 (lower bounds,
+small counts suppressed):
+
+| State | D1 unintentional | D4 undetermined | D4 share |
+|---|---:|---:|---:|
+{intent_rows}
+
+Treat Maryland's D1 death results with caution.
 
 ## Validation scope
 

@@ -14,10 +14,13 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
 - **Dashed line = year of intervention (YOI):** FL 2010, WA 2012. The YOI counts as the first
   "after" year. Windows: 3 years before, the YOI, and 3 years after (FL 2007–2013, WA 2009–2015).
 - **Shipments** = opioid MME (morphine milligram equivalents) shipped per person.
+  A county-year with no ARCOS record received no shipments and counts as 0 (52 county-years in
+  small rural counties, mostly Montana).
   **Deaths** = unintentional drug overdose deaths per 100,000.
 - **DiD and pre-post plots:** lines are straight-line trends fitted separately before and after
   the policy, shaded bands are 95% confidence intervals, dots are yearly averages.
-- **Control line:** each control state counts equally; counties are population-weighted within their state.
+- **Control line:** counties weighted by population, so every person counts the same (the same as
+  the control states' total shipments or deaths divided by their total population).
 - **State trend plots** (`controls_*`): one line per state, population-weighted across its counties.
   *Actual* = real per-person levels. *Relative* = each state divided by its own pre-policy
   average (= 100), so states at different levels can be compared on how fast they change.
@@ -97,10 +100,8 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
 | Pre-post               | `prepost_<ST>_<outcome>.png`                           | Treated state alone, before vs. after (required pre-post plots)                  |
 | State trends, relative | `controls_relative_window_<ST>_<outcome>.png`          | Checks parallel pre-trends: do states change at the same pace before the policy? |
 | Longer history         | `controls_actual_long_*`, `controls_relative_long_*` | Same plots from 2006, for a longer pre-period                                    |
-| Unemployment           | `covariate_<ST>_unemployment_rate.png`                 | Checks whether the economy moved differently in treated vs. control states       |
-| Shipment split         | `split_mme_per_capita_<ST>_mme_per_capita.png`         | DiD split by counties with high vs. low pre-policy shipments                     |
-| Shipments vs. deaths   | `scatter_<ST>.png`                                     | Did counties with bigger shipment drops see bigger death changes?                |
-| Drug types             | `drugs_<ST>.png`                                       | Exploratory: shipments by drug, treated state (top row) and its controls         |
+| Drug types             | `drugs_<ST>.png`                                       | Shipments per person by drug, treated state (top row) and its controls           |
+| Without buprenorphine  | `did_<ST>_mme_per_capita_no_bup.png`                   | Does the shipment result hold for pain opioids only?                             |
 | Maps                   | `map_before_after_mme_per_capita_<ST>.png`             | County shipments before vs. after, and % change                                  |
 
 Notes for the appendix figures:
@@ -113,9 +114,6 @@ Notes for the appendix figures:
   2012. Pre-trends are not parallel. One possible reason is that Washington's prescribing law passed
   in 2010, and the rules took effect in 2012; verify before putting this in the memo.
 - **WA relative deaths:** noisy; Montana has a gap in 2011 (suppressed) and swings widely.
-- **Unemployment, FL:** Florida's unemployment rose faster than its controls in the recession and
-  fell faster after 2010. Florida's recovery overlaps with the policy period.
-- **Unemployment, WA:** both groups fell at a similar pace after 2012.
 - **Drug types, FL:** Florida's rise and drop is almost all **oxycodone** (about 330 mg per person
   in 2006, 970 in 2010, 290 by 2013); other drugs stay roughly flat. This fits the pill-mill story.
 - **Drug types, controls:** **buprenorphine** rises in almost every state (RI about 100 to 720,
@@ -124,6 +122,12 @@ Notes for the appendix figures:
   not more pain prescribing (see caveats).
 - **Drug types, WA:** methadone falls steadily from 2007 while buprenorphine rises, which is part
   of why Washington's total looks flat.
+- **Without buprenorphine, FL:** the comparison states stay roughly flat after 2010 instead of
+  rising, and Florida still drops sharply, so Florida's shipment result does not depend on the
+  growth of addiction-treatment drugs.
+- **Without buprenorphine, WA:** still no clear change relative to controls, but Washington's
+  pain-opioid shipments were already falling from 2009 to 2011, before the 2012 rules. Rising
+  buprenorphine hid that decline in total shipments. Consistent with the phased rollout (2010 law).
 - **Pre-post plots** show only the treated state, so they can't separate the policy from
   national trends. That is why the DiD plots are the main result.
 
@@ -142,13 +146,15 @@ The control line has to combine three states. There are two ways to weight them,
   count as much as large ones. Rhode Island (5 counties, about 1 million people) counts as much
   as Pennsylvania (67 counties, about 13 million).
 
-**We chose equal state weights**, because the controls were picked as states, and a control group
-that is really one state isn't a group. Within each state, counties are still population-weighted.
+**Rough draft:** we used equal state weights, so a control group that is really one state
+wasn't a group.
 
-**The cost:** small states carry more weight. For Florida deaths this is stronger: Maryland drops
-out (no counties report every year), so Rhode Island's 3 reporting counties make up half the
-control line. The setting is `WEIGHTING` in `plots.py` (`"state"` or `"population"`) if the
-team wants to compare.
+**Final report: population weights** (changed after rough-draft feedback). Mixing county rates
+with equal state averages gave each state an odd implicit weight. With population weights every
+person counts the same, and each line equals the group's total divided by its total population.
+
+**The cost:** large states dominate the control lines (California for Washington, Pennsylvania
+for Florida), so results lean on those states. The setting is `WEIGHTING` in `plots.py`.
 
 ### Unintentional overdose deaths (D1), not all overdose deaths
 

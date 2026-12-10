@@ -92,16 +92,16 @@ What each figure shows, which go in the memo vs. the appendix, and the caveats b
 | FL      | 2010                 | 2007–2013 | RI, MD, PA     |
 | WA      | 2012                 | 2009–2015 | CA, MT, MN     |
 
-In the figures, each control state counts equally (counties are population-weighted
-within their state), so no single large state dominates the control line.
+In the figures, counties are weighted by population, so every person counts the same
+(changed from equal state weights after rough-draft feedback). Large states (California,
+Pennsylvania) carry most of the weight in their control lines.
 
 **Montana will likely be replaced:** its small counties are suppressed in most years, so it
 contributes almost nothing to Washington's death comparison.
 
-**Rhode Island is a weak comparison for Florida in size and variety:** 5 counties and about
-1 million people, versus Florida's 67 counties and about 19 million. With equal state weights
-it counts for a full third of Florida's control line, so a few Rhode Island counties carry a
-lot of weight, especially for deaths, where only counties reporting every year are used.
+**Rhode Island is small compared with Florida:** 5 counties and about 1 million people,
+versus Florida's 67 counties and about 19 million. With population weights it now carries
+little weight in Florida's control line.
 
 - Death outcome: unintentional drug overdose deaths per 100,000 (D1), using only counties
   with a reported count in every year of the window. Suppressed counts are not filled in.
@@ -145,7 +145,8 @@ Notes for the report: Minnesota authorized a prescribing improvement program in 
 - California updated its opioid prescribing guidelines in 2014, inside Washington's 2009–2015
   window. It is kept as a control in this draft; results for WA should be read with that in mind.
 - Several small Montana counties have no recorded shipments in some or all years
-  (see the data quality report).
+  (see the data quality report). Since ARCOS records every shipment, the figures count these
+  county-years as zero shipments rather than missing.
 - Death data cover all drug overdoses, not opioids specifically.
 - Shipments measure supply to pharmacies and practitioners, not prescriptions filled.
 

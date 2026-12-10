@@ -1,0 +1,549 @@
+"""
+Static figures for the opioid policy report.
+
+Run from anywhere (all paths are relative to the repo root):
+    python 20-Python_Code/plots.py 
+
+Inputs (10-Clean_Data/):
+    merged_county_year_unintentional.parquet   one row per county x year
+    arcos_county_year_drug.parquet             one row per county x year x drug
+Output: 30-Exported_Files/figures/
+
+Figures (report set)
+    did_*              difference-in-differences (main result)                -> report body
+    prepost_*          treated state only                                     -> appendix
+    controls_relative_* each state vs. its own pre-policy average (window / long = from 2006) -> appendix
+    controls_actual_*   same states, actual per-person levels                                -> memo
+    drugs_<state>      shipments per person by drug, treated state + its controls -> appendix
+    did_*_mme_per_capita_no_bup  shipments DiD without buprenorphine (addiction treatment)
+                       -- does the shipment result hold for pain opioids?           -> appendix
+    (maps.py makes the before/after shipment maps)
+
+Deaths = unintentional drug-overdose deaths (D1). Many county-years are suppressed,
+so death figures use only counties observed in EVERY year of the window
+(balanced panel); each figure's footnote reports how many counties / what share of people.
+
+"""
+
+import argparse
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib import font_manager
+
+REPO = Path(__file__).resolve().parents[1]
+DATA = REPO / "10-Clean_Data" / "merged_county_year_unintentional.parquet"
+DRUGS = REPO / "10-Clean_Data" / "arcos_county_year_drug.parquet"
+OUT = REPO / "30-Exported_Files" / "figures"
+FONT_DIR = Path(__file__).resolve().parent / "fonts" #added a custom font directory for the Source Sans 3 font - purely asthetic
+
+# =============================================================================================
+# TEAM DECISIONS -- edit here when the design changes
+# =============================================================================================
+# YOI = year of intervention (first "after" year). Windows: 3 years before, YOI + 3 after.
+POLICIES = {
+    "Florida": {"state": "FL", "year": 2010, "controls": ["RI", "MD", "PA"], "window": (2007, 2013)},
+    "Washington": {"state": "WA", "year": 2012, "controls": ["CA", "MT", "MN"], "window": (2009, 2015)},
+}
+# Controls chosen by Royce's pre-trend matching (closest population-weighted MME, 2006 to YOI-1)
+# after screening out states with overlapping opioid-supply policies; see the README.
+# WA: MN replaces HI (team decision) -- more counties and reported deaths than HI.
+# NOTE (draft): Montana will likely be replaced -- its small counties are suppressed in most
+# years, so it contributes almost nothing to the death comparison (gaps in its lines).
+# NOTE (draft): California updated its opioid prescribing guidelines in 2014, inside WA's
+# 2009-2015 window. Kept as a control for now; flagged in the README limitations.
+
+# How counties are combined into one line per group:
+#   "population" -> every county weighted by population, so each person counts the same and
+#                   the line equals the group's total / total population  [team choice, Dec 2026,
+#                   after rough-draft feedback; large states such as CA and PA dominate]
+#   "state"      -> each state counts equally (counties population-weighted WITHIN their state)
+WEIGHTING = "population"
+
+SHIP = "mme_per_capita"                      # morphine mg equivalent per person per year
+DEATH = "unintentional_overdose_death_rate"  # D1 deaths per 100,000
+SHIP_NO_BUP = "mme_per_capita_no_bup"         # shipments without buprenorphine (an addiction-
+                                             # treatment drug, not a painkiller) -> appendix check
+OUTCOMES = {SHIP: "MME mg per person", DEATH: "Deaths per 100,000"}       # short axis labels
+TITLES = {SHIP: "opioid shipments per person (MME)",                     # short names for
+          SHIP_NO_BUP: "opioid shipments per person (MME), without buprenorphine",
+          DEATH: "unintentional overdose deaths per 100,000",              # figure titles:
+          "unemployment_rate": "unemployment rate"}                        # "<State>: <title>"
+MEASURES = {SHIP: "Opioid shipments, morphine mg equivalent (MME) per person",  # full names
+            DEATH: "Unintentional drug-overdose deaths per 100,000 people",     # for subtitles
+            "unemployment_rate": "Unemployment rate (%)",
+            "snap_rate": "SNAP recipients as a share of population"}
+DEATH_OUTCOMES = {DEATH}
+LABELS = {**OUTCOMES, SHIP_NO_BUP: "MME mg per person", "unemployment_rate": "Unemployment rate (%)",
+          "snap_rate": "SNAP recipients (share of pop.)"}
+
+# Data sources, printed at the bottom of every figure
+SOURCES = {SHIP: "DEA ARCOS via The Washington Post",
+           SHIP_NO_BUP: "DEA ARCOS via The Washington Post",
+           DEATH: "CDC/NCHS Vital Statistics (course extract)",
+           "population": "Census Population Estimates",
+           "unemployment_rate": "BLS Local Area Unemployment Statistics",
+           "snap_rate": "Census SAIPE"}
+
+
+def source_line(*cols):
+    """'Source: A; B; C.' for the given columns; per-person measures also cite population."""
+    names = [SOURCES[c] for c in cols if c in SOURCES]
+    if any(c in (SHIP, SHIP_NO_BUP, DEATH, "snap_rate") for c in cols):
+        names.append(SOURCES["population"])
+    return "Source: " + "; ".join(dict.fromkeys(names)) + "."   # dict.fromkeys = de-duplicate
+
+
+# =============================================================================================
+# STYLE -- one place for fonts, sizes and colors
+# =============================================================================================
+# Font: Source Sans 3 is bundled in 20-Python_Code/fonts/ (SIL Open Font License, see OFL.txt)
+# and loaded at run time, so nobody needs to install it. If the files are missing, matplotlib
+# falls back to the next font in the list that exists on the computer.
+FONTS = ["Source Sans 3", "Segoe UI", "Helvetica", "Arial", "DejaVu Sans"]
+
+# Every text size used in the figures (points). Change here, not inside plot functions.
+SIZE = {"title": 14, "subtitle": 10.5, "panel": 11, "label": 10, "tick": 9,
+        "annot": 9, "note": 8}
+
+# Colors
+TREAT_COLOR = "#C0392B"     # treated state (FL or WA): red
+CONTROL_COLOR = "#5D6D7E"   # pooled control states: grey
+STATE_TONES = {             # one muted blue/grey tone per control state, same in every figure
+    "RI": "#2E4A62", "MD": "#4F7C82", "PA": "#8FA9BF",      # Florida's controls
+    "CA": "#6B6F9E", "MT": "#3F6E8C", "MN": "#9AA5B8"}      # Washington's controls
+TEXT, SUBTLE, FAINT = "#222222", "#666666", "#9A9A9A"   #dark text, grey text, light grey
+
+
+def setup_style():
+    """Register the bundled font and apply shared look ('soft' axes: no top/right/left
+    lines, light-grey bottom axis and tick marks, grey tick numbers, faint horizontal grid)."""
+    for f in FONT_DIR.glob("*.ttf"):
+        font_manager.fontManager.addfont(str(f))
+    plt.rcParams.update({
+        "font.family": "sans-serif", "font.sans-serif": FONTS,
+        "font.size": SIZE["label"], "axes.titlesize": SIZE["panel"],
+        "axes.labelsize": SIZE["label"], "xtick.labelsize": SIZE["tick"],
+        "ytick.labelsize": SIZE["tick"], "legend.fontsize": SIZE["annot"],
+        "text.color": TEXT, "axes.labelcolor": TEXT,
+        # soft axes
+        "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+        "axes.edgecolor": "#BDBDBD", "axes.linewidth": 0.8,
+        "xtick.color": "#BDBDBD", "xtick.labelcolor": SUBTLE,
+        "ytick.color": "#BDBDBD", "ytick.labelcolor": SUBTLE, "ytick.major.size": 0,
+        "axes.grid": True, "axes.grid.axis": "y", "grid.color": "#EBEBEB",
+        "grid.linewidth": 0.8, "axes.axisbelow": True,
+        "legend.frameon": False,
+        "figure.dpi": 110, "savefig.dpi": 200,
+    })
+
+
+setup_style()   # applied on import, so maps.py gets the same look
+
+
+def finish(fig, path, title, subtitle=None, note=None, source=None):
+    """Add the shared header (bold title + grey subtitle, top-left) and footer
+    (notes + source, small grey), lay out the figure, save it and close it."""
+    height = fig.get_size_inches()[1]
+    header = (0.42 + (0.28 if subtitle else 0)) / height          # header height as a fraction
+    fig.tight_layout(rect=(0, 0, 1, 1 - header))
+    fig.text(0.01, 1 - 0.12 / height, title, ha="left", va="top",
+             fontsize=SIZE["title"], fontweight="semibold", color=TEXT)
+    if subtitle:
+        fig.text(0.01, 1 - 0.44 / height, subtitle, ha="left", va="top",
+                 fontsize=SIZE["subtitle"], color=SUBTLE)
+    footer = "\n".join(t for t in (note, source) if t)
+    if footer:
+        fig.text(0.01, -0.01, footer, ha="left", va="top", fontsize=SIZE["note"], color=SUBTLE,
+                 linespacing=1.4)
+    fig.savefig(path, bbox_inches="tight", pad_inches=0.15)
+    plt.close(fig)
+    print(f"  saved {path.relative_to(REPO) if path.is_relative_to(REPO) else path}")
+
+
+def treated_or_tone(st, treated):
+    return TREAT_COLOR if st == treated else STATE_TONES.get(st, CONTROL_COLOR)
+
+
+# =============================================================================================
+# DATA
+# =============================================================================================
+def plain_numbers(frame):
+    """Convert pandas (Int64/Float64, missing = <NA>) to ordinary float64 (missing = NaN). 
+    numpy and matplotlib can't handle <NA> and raise "ufunc 'isfinite' not supported"; 
+    some merged columns arrive in the nullable types."""
+    frame = frame.copy()
+    numeric = set(frame.select_dtypes(include="number").columns)
+    # columns the figures use, even if stored as text/object in the file
+    numeric |= {c for c in frame.columns if c in (SHIP, DEATH, "population", "total_mme",
+                "snap_rate", "unemployment_rate") or c.endswith("_share")}
+    for c in numeric:
+        values = pd.to_numeric(frame[c], errors="coerce")
+        frame[c] = values.astype("int64" if c == "year" else "float64")
+    return frame
+
+
+def load():
+    """Return (county-year panel, county-year-drug table or None), with plain number types."""
+    df = plain_numbers(pd.read_parquet(DATA))
+    # ARCOS records every shipment, so a county-year with no record received none: count it as 0
+    # (52 county-years in small rural counties, mostly Montana; see data_quality_report.md)
+    df[SHIP] = df[SHIP].fillna(0)
+    drugs = pd.read_parquet(DRUGS) if DRUGS.exists() else None
+    if drugs is not None:
+        drugs = plain_numbers(drugs)
+        df[SHIP_NO_BUP] = df[SHIP] - buprenorphine_per_capita(df, drugs)
+    return df, drugs
+
+
+def buprenorphine_per_capita(df, drugs):
+    """Buprenorphine MME per person for each county-year row of df (0 where none was shipped).
+    Same units as mme_per_capita (= total_mme / population), so the two can be subtracted."""
+    is_bup = drugs["drug_name"].astype(str).str.upper().str.contains("BUPRENORPHINE")
+    b = drugs[is_bup]
+    bup = b.groupby([b["fips"].astype(str), b["year"]])["total_mme"].sum()
+    rows = pd.MultiIndex.from_arrays([df["fips"].astype(str), df["year"]])
+    return (bup.reindex(rows).fillna(0).to_numpy() / df["population"]).astype("float64")
+
+
+def policy_sample(df, name, outcome=None):
+    """Treated state + its controls, limited to the study window.
+    For death outcomes, keep only counties observed in every window year
+    so the average isn't moved by counties with mixed suppression."""
+    p = POLICIES[name]
+    d = df[df["state"].isin([p["state"], *p["controls"]]) &
+           df["year"].between(*p["window"])].copy()
+    d["rel_year"] = d["year"] - p["year"]          # 0 = year of intervention
+    d["treated"] = d["state"] == p["state"]
+    d["post"] = d["rel_year"] >= 0
+    if outcome in DEATH_OUTCOMES:
+        n_years = p["window"][1] - p["window"][0] + 1
+        complete = d.dropna(subset=[outcome]).groupby("fips")["year"].nunique()
+        d = d[d["fips"].isin(complete[complete == n_years].index)]
+    return d
+
+
+def pending_controls(df, name):
+    """Control states with no rows in the data yet"""
+    return [s for s in POLICIES[name]["controls"] if s not in set(df["state"])]
+
+
+def controls_text(df, name):
+    """Legend text for the pooled control line, e.g. 'Controls (RI, MD, PA)'."""
+    p = POLICIES[name]
+    have = [s for s in p["controls"] if s in set(df["state"])]
+    pending = pending_controls(df, name)
+    return f"Controls ({', '.join(have)}" + (f"; {', '.join(pending)} pending)" if pending else ")")
+
+
+def coverage_note(full, used, name):
+    """Footnote for death figures: counties / population share kept in the balanced sample."""
+    p = POLICIES[name]
+    full = full[full["year"].between(*p["window"])]
+    parts = []
+    for st in [p["state"], *p["controls"]]:
+        f, u = full[full["state"] == st], used[used["state"] == st]
+        if f.empty:
+            continue
+        pop_share = (u.groupby("fips")["population"].mean().sum()
+                     / f.groupby("fips")["population"].mean().sum())
+        parts.append(f"{st} {u['fips'].nunique()}/{f['fips'].nunique()} ({pop_share:.0%} of pop.)")
+    return "Counties with deaths reported in every year: " + ", ".join(parts) + "."
+
+
+def state_series(df, states, outcome, years):
+    """Population-weighted state value per year (rows = years, columns = states)."""
+    d = df[df["state"].isin(states) & df["year"].between(*years)].dropna(subset=[outcome])
+    return (d.assign(wy=d[outcome] * d["population"])
+             .groupby(["state", "year"])[["wy", "population"]].sum()
+             .assign(v=lambda g: g["wy"] / g["population"])["v"].unstack("state"))
+
+
+# =============================================================================================
+# STATS HELPERS
+# =============================================================================================
+def wls_fit(x, y, w, grid):
+    """Population-weighted straight-line fit of y on x. Returns the fitted line on `grid`
+    and its 95% confidence band."""
+    # drop missing values
+    m = ~(np.isnan(y) | np.isnan(w))
+    x, y, w = x[m], y[m], w[m] / w[m].mean()
+
+    # weighted least squares: beta = (X'WX)^-1 X'Wy, with X = [1, x]
+    X = np.column_stack([np.ones_like(x), x])
+    inv = np.linalg.inv(X.T @ (X * w[:, None]))
+    beta = inv @ X.T @ (w * y)
+
+    # standard error of the fitted line at each grid point
+    s2 = np.sum(w * (y - X @ beta) ** 2) / max(len(y) - 2, 1)      # residual variance
+    G = np.column_stack([np.ones_like(grid), grid])
+    se = np.sqrt(np.einsum("ij,jk,ik->i", G, s2 * inv, G))
+
+    pred = G @ beta
+    return pred, pred - 1.96 * se, pred + 1.96 * se
+
+
+def drug_totals(df, drugs, states, top):
+    """State-year shipments per person by drug; drugs outside the `top` biggest -> 'OTHER'."""
+    # the drug file may already carry state/county; take them from the panel to avoid duplicates
+    drugs = drugs.drop(columns=[c for c in ("state", "county", "population") if c in drugs])
+    d = drugs.merge(df[["fips", "year", "state", "population"]], on=["fips", "year"])
+    d = d[d["state"].isin(states)]
+
+    # sum MME per state, year and drug, then divide by state population
+    tot = d.groupby(["state", "year", "drug_name"])["total_mme"].sum().reset_index()
+    pop = df[df["state"].isin(states)].groupby(["state", "year"])["population"].sum()
+    tot["per_cap"] = tot["total_mme"] / tot.set_index(["state", "year"]).index.map(pop)
+
+    # keep the biggest drugs by name, lump the rest together
+    keep = tot.groupby("drug_name")["total_mme"].sum().nlargest(top).index
+    tot["drug"] = tot["drug_name"].where(tot["drug_name"].isin(keep), "OTHER")
+    tot = tot.groupby(["state", "year", "drug"])[["total_mme", "per_cap"]].sum().reset_index()
+    return tot, [*keep, "OTHER"]
+
+
+# =============================================================================================
+# DRAWING PIECES (reused by several figures)
+# =============================================================================================
+WEIGHT_TEXT = ("Each control state weighted equally." if WEIGHTING == "state"
+               else "Counties weighted by population.")
+
+
+def group_weights(g):
+    """Weight for each county-year row in a group (rows with missing outcome already dropped).
+    "state": population share of the county within its state and year, so every state's
+             weights add up to 1 in each year -> each state counts equally.
+    "population": the county's population -> bigger places count more."""
+    if WEIGHTING == "population":
+        return g["population"]
+    state_year_total = g.groupby(["state", "year"])["population"].transform("sum")
+    return g["population"] / state_year_total
+
+
+def draw_group(ax, d, outcome, treated, color, label):
+    """One group (treated or controls): fitted line + 95% band before and after the policy,
+    plus dots for the yearly averages. Counties are weighted according to WEIGHTING."""
+    g = d[d["treated"] == treated].dropna(subset=[outcome])
+    if g.empty:
+        return
+    g = g.assign(w=group_weights(g))
+
+    # fitted line + band, separately for the before and after periods
+    for post in (False, True):
+        s = g[g["post"] == post]
+        if s[outcome].notna().sum() < 3:           # too few points to fit a line
+            continue
+        xs = s["rel_year"].to_numpy(float)
+        grid = np.linspace(0, xs.max(), 50) if post else np.linspace(xs.min(), -1, 50)
+        pred, lo, hi = wls_fit(xs, s[outcome].to_numpy(float), s["w"].to_numpy(float), grid)
+        ax.plot(grid, pred, color=color, lw=2.2, label=None if post else label)
+        ax.fill_between(grid, lo, hi, color=color, alpha=0.16, lw=0)
+
+    # dots: weighted average for each year
+    means = g.groupby("rel_year").apply(
+        lambda t: np.average(t[outcome], weights=t["w"]), include_groups=False)
+    ax.scatter(means.index, means.values, color=color, s=20, zorder=3, edgecolor="white", lw=0.6)
+
+
+def policy_axis(ax, policy_year, ylabel):
+    """Dashed policy line on the year of intervention (0), 'Policy (year)' tag, whole-year
+    ticks, axis labels."""
+    ax.axvline(0, color=FAINT, ls="--", lw=1)
+    ax.text(0.1, 1.0, f"Policy ({policy_year})", transform=ax.get_xaxis_transform(),
+            va="top", fontsize=SIZE["annot"], color=SUBTLE)
+    lo, hi = np.array(ax.get_xlim()).round().astype(int)
+    ax.set_xticks(range(lo, hi + 1))
+    ax.set_xlim(lo - 0.3, hi + 0.3)
+    ax.set_xlabel("Years relative to policy")
+    ax.set_ylabel(ylabel)
+
+
+def policy_line(ax, year, label=True):
+    """Dashed line on the year of intervention for calendar-year axes, with a 'Policy (year)' tag."""
+    ax.axvline(year, color=FAINT, ls="--", lw=1)
+    if label:
+        ax.text(year + 0.1, 1.0, f"Policy ({year})", transform=ax.get_xaxis_transform(),
+                va="top", fontsize=SIZE["annot"], color=SUBTLE)
+
+
+def label_line_ends(ax, data, treated):
+    """State name at the end of each line (instead of a legend); close lines don't overlap."""
+    ends = data.iloc[-1].dropna().sort_values()
+    gap = (ax.get_ylim()[1] - ax.get_ylim()[0]) * 0.055      # minimum space between labels
+    ypos = list(ends.values)
+    for i in range(1, len(ypos)):                              # push labels up if too close
+        ypos[i] = max(ypos[i], ypos[i - 1] + gap)
+    for st, y in zip(ends.index, ypos):
+        ax.text(data.index[-1] + 0.15, y, st, fontsize=SIZE["annot"], va="center",
+                color=treated_or_tone(st, treated),
+                fontweight="semibold" if st == treated else "normal")
+
+
+def draw_state_lines(ax, data, states, treated):
+    """One line per state (treated thick red, each control its own tone) + end labels."""
+    for st in states:
+        is_t = st == treated
+        ax.plot(data.index, data[st], lw=2.8 if is_t else 1.8,
+                color=treated_or_tone(st, treated), zorder=3 if is_t else 2)
+    label_line_ends(ax, data[states], treated)
+    ax.set_xticks(list(data.index))
+
+
+def pending_suffix(df, name):
+    """' (XX not in data yet)' for titles, or '' when all controls are present."""
+    pending = pending_controls(df, name)
+    return f" ({', '.join(pending)} not in data yet)" if pending else ""
+
+
+def death_note(df, d, name, outcome):
+    """Coverage footnote for death figures; None for other outcomes."""
+    return coverage_note(df, d, name) if outcome in DEATH_OUTCOMES else None
+
+
+# =============================================================================================
+# FIGURES
+# Each function: 1) select the data, 2) draw, 3) finish() adds title, notes, source and saves.
+# =============================================================================================
+def plot_did(df, name, outcome, out, treated_only=False):
+    """Main result: treated state vs. pooled controls, before/after, with 95% bands.
+    treated_only=True gives the pre-post version (appendix)."""
+    p = POLICIES[name]
+
+    # 1) data: treated + controls in the study window (balanced counties for deaths)
+    d = policy_sample(df, name, outcome)
+
+    # 2) draw: controls first (underneath), then the treated state
+    fig, ax = plt.subplots(figsize=(7, 4.4))
+    if not treated_only:
+        draw_group(ax, d, outcome, False, CONTROL_COLOR, controls_text(df, name))
+    draw_group(ax, d, outcome, True, TREAT_COLOR, p["state"])
+    policy_axis(ax, p["year"], LABELS.get(outcome, outcome))
+    ax.legend(loc="upper left")
+
+    # 3) title + file name depend on the figure type
+    if treated_only:
+        kind, prefix = "Pre-post", "prepost"
+    else:
+        kind, prefix = "Difference-in-differences", "did"
+    finish(fig, out / f"{prefix}_{p['state']}_{outcome}.png",
+           title=f"{name}: {TITLES[outcome]}",
+           subtitle=f"{kind}, {p['window'][0]}–{p['window'][1]}. "
+                    "Lines: trend with 95% band; dots: yearly averages."
+                    + ("" if treated_only else f" {WEIGHT_TEXT}"),
+           note=death_note(df, d, name, outcome), source=source_line(outcome))
+
+
+def plot_state_trends(df, name, outcome, out, kind, start=None):
+    """Treated state and each of its control states, one line per state, for judging
+    parallel pre-trends.
+    kind="actual":   the actual per-person level                                 -> memo
+    kind="relative": each state divided by its OWN pre-policy average (= 100), so states at
+                     different levels can be compared on how fast they change   -> appendix
+    start: first year shown; default = window start. start=2006 shows the longer history."""
+    p = POLICIES[name]
+    start = start or p["window"][0]
+
+    # 1) data: one population-weighted value per state and year
+    states = [p["state"], *p["controls"]]
+    levels = state_series(df, states, outcome, (start, p["window"][1]))
+    pre_years = [y for y in levels.index if y < p["year"]]
+    shown = [c for c in states if c in levels.columns]
+    if kind == "relative":
+        data = levels / levels.loc[pre_years].mean() * 100     # pre-policy average = 100
+        ylabel = "Index"
+        scale = f"; relative to each state's own {pre_years[0]}–{pre_years[-1]} average (= 100)"
+    else:
+        data, ylabel, scale = levels, LABELS[outcome], ""
+
+    # 2) draw
+    fig, ax = plt.subplots(figsize=(7, 4.4))
+    draw_state_lines(ax, data, shown, p["state"])
+    policy_line(ax, p["year"])
+    ax.set_ylabel(ylabel)
+
+    # 3) finish ('long' = starts before the study window)
+    span = "long" if start < p["window"][0] else "window"
+    finish(fig, out / f"controls_{kind}_{span}_{p['state']}_{outcome}.png",
+           title=f"{name}: {TITLES[outcome]}",
+           subtitle=f"{p['state']} vs. its control states, {start}–{p['window'][1]}{scale}"
+                    f"{pending_suffix(df, name)}",
+           note=("Population-weighted across counties with unsuppressed death counts in each year."
+                 if outcome in DEATH_OUTCOMES else
+                 "Population-weighted across all counties; no recorded shipments counts as zero."),
+           source=source_line(outcome))
+
+
+def plot_drugs(df, drugs, out, top=6):
+    """Exploratory: shipments by drug for one policy -- the treated state and its controls,
+    one row per state, MME per person by drug.
+    Makes one figure per policy (drugs_FL.png, drugs_WA.png); same drug colors in both."""
+    if drugs is None:
+        print("  (no drug file found; skipping drug plot)")
+        return
+
+    # 1) data: totals per state/year/drug for every study state, so the 'top' drugs and their
+    #    colors are the same in the Florida and Washington figures
+    all_states = {s for p in POLICIES.values() for s in [p["state"], *p["controls"]]}
+    tot, drug_order = drug_totals(df, drugs, sorted(all_states & set(df["state"])), top)
+    colors = dict(zip(drug_order, plt.get_cmap("tab10").colors))
+
+    for name, p in POLICIES.items():
+        states = [s for s in [p["state"], *p["controls"]] if s in set(tot["state"])]
+
+        # 2) draw: one row per state (treated first), one line per drug
+        fig, axes = plt.subplots(len(states), 1, figsize=(8, 2.2 * len(states)), sharex=True)
+        axes = np.atleast_1d(axes)
+        for i, st in enumerate(states):
+            per_cap = (tot[tot["state"] == st].pivot(index="year", columns="drug", values="per_cap")
+                       .fillna(0).astype("float64"))            # plain floats for matplotlib
+            for drug in per_cap.columns:
+                axes[i].plot(per_cap.index, per_cap[drug], color=colors[drug], lw=1.8,
+                                label=drug.title())
+            axes[i].set_ylabel(st, rotation=0, ha="right", va="center", fontweight="semibold",
+                                  color=TREAT_COLOR if st == p["state"] else TEXT)
+            policy_line(axes[i], p["year"], label=(i == 0))       # policy year on every row
+        axes[0].set_title("MME mg per person, by drug", loc="left")
+        axes[0].legend(loc="upper left", bbox_to_anchor=(1.02, 1), frameon=False)  # legend outside
+
+        # 3) finish
+        finish(fig, out / f"drugs_{p['state']}.png",
+               title=f"{name}: opioid shipments per person (MME), by drug",
+               subtitle=f"Exploratory. {p['state']} (top row) vs. its control states; "
+                        f"dashed line = policy year ({p['year']}).",
+               note="Fentanyl here = prescription fentanyl (e.g. patches), not illicit fentanyl. "
+                    "Buprenorphine (and some methadone) is used to treat opioid addiction, not pain.",
+               source=source_line(SHIP))
+
+
+# =============================================================================================
+# RUN EVERYTHING
+# =============================================================================================
+def main():
+    out = OUT
+    out.mkdir(parents=True, exist_ok=True)
+    df, drugs = load()
+
+    for name in POLICIES:
+        missing = pending_controls(df, name)
+        if missing:
+            print(f"  NOTE {name}: control state(s) {missing} not in the data yet -- plotted without them")
+
+        # figures made for both outcomes (shipments, deaths)
+        for outcome in OUTCOMES:
+            plot_did(df, name, outcome, out)                              # main result
+            plot_did(df, name, outcome, out, treated_only=True)           # pre-post (appendix)
+            for kind in ("actual", "relative"):                           # actual -> memo,
+                plot_state_trends(df, name, outcome, out, kind)               # relative -> appendix
+                plot_state_trends(df, name, outcome, out, kind, start=2006)   # longer pre-period
+
+
+        if SHIP_NO_BUP in df:                                             # appendix check:
+            plot_did(df, name, SHIP_NO_BUP, out)                          # pain opioids only
+
+    plot_drugs(df, drugs, out)                                            # appendix
+
+
+if __name__ == "__main__":
+    main()

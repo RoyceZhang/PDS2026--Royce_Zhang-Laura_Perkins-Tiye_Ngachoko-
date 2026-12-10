@@ -1,2 +1,29 @@
+__pycache__/
+*.py[cod]
+.DS_Store
 .env
 .Rhistory
+.venv/
+*.zip
+*.ZIP
+*.tsv
+*.log
+00-Source_Data/US_VitalStatistics/
+data/raw/
+
+# raw source downloads (never committed; only cleaned parquet goes to GitHub)
+00-Source_Data/laus/
+00-Source_Data/shapes/
+arcos_all.zip
+# Census population files cached by prepare_covariates.py
+00-Source_Data/pep/
+*.xlsx
+*.xls
+
+# LaTeX build files
+*.aux
+*.synctex.gz
+*.pdfsync
+*.fls
+*.fdb_latexmk
+__pycache__/
