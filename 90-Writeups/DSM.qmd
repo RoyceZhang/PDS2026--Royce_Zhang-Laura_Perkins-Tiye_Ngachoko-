@@ -1,22 +1,88 @@
 ---
-title: "PDS DSM"
+title: "Did Florida's and Washington's Opioid Policies Work? Evidence for Legislative Decision-Making"
+subtitle: "Memo to state legislative health committees"
 author: "Tiye Ngachoko, Laura Perkins, Rongsheng Zhang"
+date: today
 execute:
   echo: false # when you want to show code place `#| echo: true` at the beginning of the code chunk
-format: html
+format:
+  html:
+    fig-cap-location: bottom
+  pdf:
+    fig-cap-location: bottom
+    geometry: margin=1in
 editor: visual
 ---
 
 ## Executive Summary / TL;DR
 
-*1-2 paragraphs containing everything the reader needs to know. It fully summarizes the problem that motivates the project, what the project intends to do, how what it intends to do is meant to help address the problem, and the key takeaway of the analysis*
+Prescription opioids drove the first wave of the overdose epidemic, and legislatures must decide which policies to adopt, keep or fund with limited evidence about what works. Florida and Washington took two different approaches. Florida's 2010 law cracked down on "pill mills" (pain clinics dispensing opioids in bulk), followed by a monitoring database and statewide enforcement raids in 2011. Washington's 2012 rules required doctors treating chronic pain to consult a pain specialist before prescribing high doses. We estimated the causal effect of each policy by comparing each state with similar states that had no comparable policy change (a *difference-in-differences* design), using county-level opioid shipment records (DEA ARCOS, 2006–2015) and death records (CDC Vital Statistics). This tells legislators which approach changed outcomes, by how much and how quickly, so that they can choose policies on evidence rather than intent.
+
+**Key takeaway: Florida's crackdown worked, and Washington's rules did not measurably change outcomes.** Three years after its law, Florida was shipping about **615 fewer milligrams of morphine-equivalent opioids per resident** than its trajectory predicted (roughly 40% of its 2009 level). It also had about **8.6 fewer unintentional overdose deaths per 100,000 residents**, and both gaps widened every year. Washington saw a brief dip in shipments in 2012 that disappeared within a year, and no change in deaths. The lesson for legislators is that **policies that remove high-volume supply, backed by enforcement, outperform prescribing guidance alone**. Our data cannot yet tell whether the reduction in prescription supply pushed some users toward heroin. Any supply restriction should therefore be paired with addiction treatment and monitoring.
 
 ## Decisions To Be Made
 
-*Tell decisions about next steps that need to be made based on the memo content. Can be paired with a concise summary of info that is critical to know when making decisions.*
+1.  **Which policy model to adopt or extend.** The evidence favors Florida-style measures: pain clinic registration, a prescription monitoring database with required pharmacy reporting, and active enforcement against high-volume prescribers. These work best where opioid supply is concentrated in a small number of clinics, as it was in Florida. Committees in states with that pattern should consider this package. Committees relying on prescribing guidelines alone should not expect measurable change.
 
-*This is not another summary. The idea is to very explicitly state what you want to put on your stakeholder's plate to deal with or answer next.*
+2.  **Whether to fund treatment alongside any supply restriction.** Over the same years, overdose deaths in the comparison states rose sharply, consistent with the national shift from prescription opioids to heroin and fentanyl. Cutting the pill supply without expanding addiction treatment risks pushing dependent users toward more dangerous drugs. We recommend making treatment funding (such as buprenorphine access) a condition of any new supply restriction.
+
+3.  **Whether Washington's approach failed or was mismeasured.** Washington's law passed in **2010**, but its rules took effect in **2012**. Washington's shipments stopped rising around 2010, while the comparison states kept rising until 2012. Prescribers may have changed behavior when the law passed, before our measured start date, and our design could then miss the effect. **We ask the committee to authorize a re-analysis using 2010 as the start date** before concluding that guideline-based approaches are ineffective.
+
+4.  **Whether to request better death data.** CDC withholds county death counts under 10, so our death results cover mostly large counties, and the public data does not identify which drug caused each death. Requesting restricted-use, opioid-specific mortality data from CDC or state vital records offices would let us confirm the death findings and measure any shift toward heroin directly.
 
 ## Memo Body
 
-*Should be media-rich with lots of carefully chosen figures. The goal is not to say what we did, but to communicate a specific* **takeaway** *.
+### The problem: two states, two strategies, one question
+
+By 2010, Florida was the center of the prescription opioid epidemic. In 2009 the state received about 1,500 mg of morphine-equivalent opioids per resident, well above its comparison states, much of it through pain clinics that dispensed pills with little medical oversight. Washington's problem was different: high-dose, long-term prescribing for chronic pain through ordinary medical practice. Each state chose a policy fitted to its problem. Florida targeted rogue suppliers. Washington targeted prescriber behavior.
+
+A simple before-and-after comparison cannot tell whether these policies worked, because opioid shipments and deaths were changing everywhere at the same time. To isolate each policy's effect, we compared each state with three states that had **similar opioid trends before the policy and no comparable law during the study period**. Florida's comparison states are Rhode Island, Maryland and Pennsylvania. Washington's are California, Montana and Minnesota. If the treated state diverges from its comparison states after the policy, and did not before, that divergence is the policy's effect.
+
+### Florida: a sharp, sustained break from the comparison states
+
+Before 2010, Florida and its comparison states tracked each other almost exactly (@fig-fl-ship). Indexed to each state's own 2007–2009 average, all four rose from about 90 to between 120 and 130 by 2010. That close match is what makes the comparison credible. After the 2010 law, the comparison states kept rising slowly and then leveled off, but **Florida's shipments fell by about 40% in three years**. Nearly all of the drop was oxycodone, the drug pill mills dispensed most heavily: from about 970 mg per resident in 2010 to 290 mg by 2013. That pattern points to pill-mill supply being cut off, not a general decline in prescribing.
+
+![**Florida's shipments broke sharply from its comparison states after 2010.** Opioid shipments per person (morphine milligram equivalents), indexed to each state's own 2007–2009 average (= 100). The four states moved together before the policy; only Florida fell after it.](../30-Exported_Files/figures/controls_relative_window_FL_mme_per_capita.png){#fig-fl-ship width="78%"}
+
+The drop in supply was followed by a drop in deaths (@fig-fl-death). Before 2010, Florida's unintentional overdose death rate rose in step with its comparison states, from about 13 to 14 per 100,000. Afterward the two diverged: **Florida's rate fell to about 10.5 by 2013, while the comparison states' rate rose to about 19.**
+
+![**Florida's overdose deaths fell after 2010 while its comparison states' deaths rose.** Unintentional overdose deaths per 100,000, Florida vs. its comparison states. Lines are fitted trends before and after the policy, with 95% confidence bands; dots are yearly averages.](../30-Exported_Files/figures/did_FL_unintentional_overdose_death_rate.png){#fig-fl-death width="78%"}
+
+Part of this gap reflects the comparison states getting worse, not only Florida getting better. Their rising deaths match the national shift to heroin and fentanyl. This is why Decision 2 recommends pairing supply limits with treatment: Florida's improvement in deaths is real relative to its peers, but the epidemic was moving toward illicit drugs everywhere.
+
+### Washington: a brief dip, then no difference
+
+Washington's results look different (@fig-wa-ship). Shipments dipped slightly when the rules took effect in 2012, by about 59 mg per resident (about 5%), and this initial dip is statistically significant. But by 2013 the gap had closed, and Washington's shipments ended the period moving in step with its comparison states, which were also declining. Washington's unintentional overdose deaths stayed roughly flat around 11–12 per 100,000 and showed no measurable change relative to its comparison states.
+
+![**Washington's shipments barely changed after its 2012 rules.** Opioid shipments per person, Washington vs. its comparison states. Lines are fitted trends with 95% confidence bands; dots are yearly averages. Washington was already flat before 2012, while its comparison states were rising.](../30-Exported_Files/figures/did_WA_mme_per_capita.png){#fig-wa-ship width="78%"}
+
+@fig-wa-ship also shows why we are cautious about calling Washington's policy a failure. Washington's shipments **were already flat before 2012**, while its comparison states were still rising. The law behind the rules passed in 2010, which is when Washington's growth stopped. If prescribers adjusted once the law passed, the true effect may have happened before our measured start date. Decision 3 asks for a re-analysis to test this.
+
+### Side by side: Florida's effect grew every year; Washington's did not
+
+@fig-effects puts both policies on the same scale. Each point is our estimate of the policy's effect that many years after it took effect: how far the treated state was from where its pre-policy trend, relative to its comparison states, would have put it. Florida's effects on both shipments and deaths start small and **widen each year**. This is consistent with a policy that kept removing supply as enforcement continued. Washington's effects stay near zero, with confidence intervals that include zero at every point after the first year.
+
+![**Florida's policy cut shipments and deaths by more each year; Washington's effects are near zero.** Estimated policy effect each year after the policy took effect, with 95% confidence intervals. Values below zero mean lower shipments or deaths than the state's pre-policy trend predicted.](../30-Exported_Files/figures/did_effects_by_year.png){#fig-effects width="100%"}
+
+| Estimated effect, 3 years after policy | Florida (2013) | Washington (2015) |
+|------------------------|------------------------|------------------------|
+| Opioid shipments (MME mg per person) | **−615** (95% CI −997 to −232) | +8 (−124 to +139) |
+| Unintentional overdose deaths per 100,000 | **−8.6** (−13.5 to −3.7) | +0.9 (−2.3 to +4.2) |
+
+: Florida's effects are large and statistically significant; Washington's are near zero and not distinguishable from no effect.
+
+### Which state had the better policy?
+
+On these outcomes, **Florida's**. Its policy produced large, growing and statistically clear reductions in both opioid supply and overdose deaths, while Washington's produced a short-lived dip in supply and no measurable change in deaths. Two cautions about generalizing:
+
+- **Florida had more room to fall.** Its supply was unusually concentrated in pill mills that a law could shut down. A state whose excess prescribing runs through ordinary clinics will not see the same drop from the same law.
+- **Florida's result reflects a package, not one law.** The 2010 clinic law, the 2011 monitoring database and enforcement raids, and the 2012 distribution rules all fall in our "after" period. Our design cannot separate them. Legislators should treat enforcement and monitoring as part of what worked, not just the clinic registration requirement.
+
+### Limitations
+
+- **Deaths cover mostly large counties.** CDC withholds county counts under 10, so the Florida death models use 107 of 163 counties and the Washington models 81 of 240. Maryland and Montana contribute almost nothing to the death comparisons, so those results rest mainly on the remaining comparison states.
+- **Deaths include all drugs, not only opioids.** The public data does not identify the drug involved. Maryland also codes most overdose deaths as "undetermined intent," which understates its unintentional rate.
+- **Shipments include addiction treatment drugs.** Buprenorphine, which treats addiction, rose quickly in most comparison states. This raises their shipment totals for reasons unrelated to pain prescribing, so Florida's estimated effect on shipments may be modestly overstated.
+- **Other events overlapped the policies.** The recession and recovery, the national shift to heroin, and later guideline changes in California (2014) and Minnesota (2015) all occurred during the study window.
+
+*Methods note: county-year regressions, weighted by population, with standard errors clustered by county; full specifications and variable definitions are in `90-Writeups/did_models.md`. Data: DEA ARCOS (via The Washington Post), CDC/NCHS Vital Statistics, Census Population Estimates.*

@@ -31,7 +31,10 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "10-Clean_Data"
 OUT_DIR = ROOT / "30-Exported_Files" / "20-Models"
 
-POLICY_YEAR = {"FL": 2010, "WA": 2012}  # year_c = 0 in this year; post = 1 from this year on
+POLICY_YEAR = {
+    "FL": 2010,
+    "WA": 2012,
+}  # year_c = 0 in this year; post = 1 from this year on
 YEARS = (2006, 2015)  # years covered by every merged source
 
 OUTCOMES = {
@@ -43,17 +46,18 @@ DATA_FILE = "merged_county_year_unintentional.parquet"  # panel built with unint
 
 # specification-2 terms, in the order of b1..b7 in the handout
 SPEC2_TERMS = [
-    "policy_state",          # b1
-    "year_c",                # b2
-    "year_x_policy",         # b3
-    "post",                  # b4
-    "post_x_policy",         # b5
-    "post_x_year",           # b6
+    "policy_state",  # b1
+    "year_c",  # b2
+    "year_x_policy",  # b3
+    "post",  # b4
+    "post_x_policy",  # b5
+    "post_x_year",  # b6
     "post_x_year_x_policy",  # b7
 ]
 
 
 # ---------------------------------------------------------------- data
+
 
 def load_panel():
     path = DATA_DIR / DATA_FILE
@@ -66,8 +70,40 @@ def load_panel():
     panel = pd.read_parquet(path)
     missing = set(OUTCOMES) - set(panel.columns)
     if missing:
-        raise SystemExit(f"{path.name} has no column(s) {sorted(missing)}; rebuild it with merge_data.py.")
+        raise SystemExit(
+            f"{path.name} has no column(s) {sorted(missing)}; rebuild it with merge_data.py."
+        )
     return panel
+
+
+# This adds data to counties whose unintentional overdose rate is <10
+# There are three options: 1) everything is 0. 2) everything is 9. 3) the estimated value is determined by the statewide death rate and the county population (maxed at 9)
+def fill_suppressed(panel, fill="mid"):
+    """Missing unintentional overdose counts are suppressed values between 0 and 9."""
+    df = panel.copy()
+    deaths = df["unintentional_overdose_deaths"]
+
+    if fill == "low":
+        filled = deaths.fillna(0)
+    elif fill == "high":
+        filled = deaths.fillna(9)
+    else:
+        # expected deaths at the state's reported rate that year, rounded down, capped at 9
+        reported = df[deaths.notna()]
+        state_rate = (
+            reported.groupby(["state", "year"])["unintentional_overdose_deaths"].sum()
+            / reported.groupby(["state", "year"])["population"].sum()
+        )
+        expected = (
+            df.set_index(["state", "year"]).index.map(state_rate) * df["population"]
+        )
+        expected = (
+            np.floor(pd.Series(expected, index=df.index)).clip(0, 9).astype("Int64")
+        )
+        filled = deaths.fillna(expected).astype("Int64")
+    df["unintentional_overdose_deaths"] = filled
+    df["unintentional_overdose_death_rate"] = filled / df["population"] * 100_000
+    return df
 
 
 def build_design(panel, treated):
@@ -77,7 +113,9 @@ def build_design(panel, treated):
 
     missing = set(states) - set(df["state"])
     if missing:
-        raise ValueError(f"{treated} group is missing states in the data: {sorted(missing)}")
+        raise ValueError(
+            f"{treated} group is missing states in the data: {sorted(missing)}"
+        )
 
     df["policy_state"] = (df["state"] == treated).astype(int)
     df["year_c"] = df["year"] - POLICY_YEAR[treated]
@@ -90,6 +128,7 @@ def build_design(panel, treated):
 
 
 # ---------------------------------------------------------------- models
+
 
 def fit(formula, df, outcome, weighted):
     """WLS (population weights) or OLS, standard errors clustered by county."""
@@ -130,36 +169,53 @@ def spec2_contrasts(res, treated):
     ]
     # effect relative to the treated state's pre-policy trend, k years after the policy
     for k in range(0, last_post + 1):
-        rows.append(contrast(
-            res, {"post_x_policy": 1, "post_x_year_x_policy": k},
-            f"Effect vs. pre-trend, {k} yr after (b5 + {k}*b7)",
-        ))
+        rows.append(
+            contrast(
+                res,
+                {"post_x_policy": 1, "post_x_year_x_policy": k},
+                f"Effect vs. pre-trend, {k} yr after (b5 + {k}*b7)",
+            )
+        )
     # handout comparison: (T-C, 2 years after) - (T-C, 1 year before) = 3*b3 + b5 + 2*b7
-    rows.append(contrast(
-        res, {"year_x_policy": 3, "post_x_policy": 1, "post_x_year_x_policy": 2},
-        "DiD, 2 yr after vs. 1 yr before (3*b3 + b5 + 2*b7)",
-    ))
+    rows.append(
+        contrast(
+            res,
+            {"year_x_policy": 3, "post_x_policy": 1, "post_x_year_x_policy": 2},
+            "DiD, 2 yr after vs. 1 yr before (3*b3 + b5 + 2*b7)",
+        )
+    )
     return rows
 
 
 def coef_table(res, **labels):
-    table = pd.DataFrame({
-        "estimate": res.params,
-        "std_error": res.bse,
-        "p_value": res.pvalues,
-        "ci_low": res.conf_int()[0],
-        "ci_high": res.conf_int()[1],
-    })
-    table = table[~table.index.str.startswith("C(fips)")]  # county fixed effects not listed
+    table = pd.DataFrame(
+        {
+            "estimate": res.params,
+            "std_error": res.bse,
+            "p_value": res.pvalues,
+            "ci_low": res.conf_int()[0],
+            "ci_high": res.conf_int()[1],
+        }
+    )
+    table = table[
+        ~table.index.str.startswith("C(fips)")
+    ]  # county fixed effects not listed
     table.index.name = "term"
     return table.reset_index().assign(**labels)
 
 
 # ---------------------------------------------------------------- main
 
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--unweighted", action="store_true", help="OLS instead of population-weighted WLS")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--unweighted",
+        action="store_true",
+        help="OLS instead of population-weighted WLS",
+    )
     args = parser.parse_args()
     weighted = not args.unweighted
 
@@ -172,20 +228,37 @@ def main():
         for outcome, outcome_label in OUTCOMES.items():
             labels = dict(treated=treated, outcome=outcome)
 
-            res1, d1 = fit(f"{outcome} ~ post + post_x_policy + C(fips)", df, outcome, weighted)
-            res2, d2 = fit(f"{outcome} ~ " + " + ".join(SPEC2_TERMS), df, outcome, weighted)
+            res1, d1 = fit(
+                f"{outcome} ~ post + post_x_policy + C(fips)", df, outcome, weighted
+            )
+            res2, d2 = fit(
+                f"{outcome} ~ " + " + ".join(SPEC2_TERMS), df, outcome, weighted
+            )
 
             coefs.append(coef_table(res1, spec="1_levels", **labels))
             coefs.append(coef_table(res2, spec="2_levels_trends", **labels))
-            contrasts.append(pd.DataFrame([contrast(res1, {"post_x_policy": 1}, "DiD level change (b2)")])
-                             .assign(spec="1_levels", **labels))
-            contrasts.append(pd.DataFrame(spec2_contrasts(res2, treated)).assign(spec="2_levels_trends", **labels))
+            contrasts.append(
+                pd.DataFrame(
+                    [contrast(res1, {"post_x_policy": 1}, "DiD level change (b2)")]
+                ).assign(spec="1_levels", **labels)
+            )
+            contrasts.append(
+                pd.DataFrame(spec2_contrasts(res2, treated)).assign(
+                    spec="2_levels_trends", **labels
+                )
+            )
 
             for spec, d in [("1_levels", d1), ("2_levels_trends", d2)]:
-                sample.append({**labels, "spec": spec, "county_years": len(d),
-                               "counties": d["fips"].nunique(),
-                               "counties_possible": df["fips"].nunique(),
-                               "states": ", ".join(STUDY_GROUPS[treated])})
+                sample.append(
+                    {
+                        **labels,
+                        "spec": spec,
+                        "county_years": len(d),
+                        "counties": d["fips"].nunique(),
+                        "counties_possible": df["fips"].nunique(),
+                        "states": ", ".join(STUDY_GROUPS[treated]),
+                    }
+                )
 
             print(f"\n=== {treated} | {outcome_label} | spec 2 ===")
             print(res2.summary().tables[1])
