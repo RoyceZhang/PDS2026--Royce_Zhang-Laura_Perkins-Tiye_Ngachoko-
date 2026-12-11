@@ -1,5 +1,22 @@
 # Figure guide (memo and appendix)
 
+## Mortality figures in the final memo
+
+`mortality/` contains the six population-weighted D1 + D4 figures used in
+Figure 2 and Appendices A1 and A2. Regenerate them with
+`20-Python_Code/plot_mortality.py` after running the mortality analysis.
+The shaded regions are feasible death rates under the release rule. Every
+county appears in the denominator, including Maryland and Montana.
+The D1-only plots documented below are retained for review of the old
+specification. The shipment figures below are still used in the memo.
+
+`mortality/suppression_methods.png` is Figure B1. It compares the annual
+county bounds with the state-rate fill and published state totals, using the
+same denominators for all series. Regenerate it with
+`20-Python_Code/validate_suppression_methods.py`.
+
+## Shipment figures and archived D1-only figures
+
 What each figure shows, a suggested caption, what it tells us, and what to be careful about.
 Figures are made by `20-Python_Code/plots.py` and `20-Python_Code/maps.py`; rerun them after any
 data or design change and update this guide if a result changes.
@@ -29,7 +46,7 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
 
 ---
 
-## Memo figures
+## Shipment and historical D1 panels
 
 ### 1. Florida shipments: difference-in-differences
 
@@ -40,7 +57,7 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
   they fell sharply in Florida (about 1,760 to 1,085 mg per person by 2013) while they kept
   rising slowly in the control states. This is the clearest result in the project, especially with the appendix version.
 
-### 2. Florida deaths: difference-in-differences
+### 2. Florida deaths in the historical D1-only sample
 
 `did_FL_unintentional_overdose_death_rate.png`
 
@@ -49,10 +66,8 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
   per 100,000). After 2010, Florida's rate fell to about 10.5 while the control states rose to about 19.
 - **Careful:**
   - **Maryland drops out of this figure:** none of its 24 counties report D1 deaths in every
-    year, so the control line is really Rhode Island and Pennsylvania. **Rhode Island's 3
-    counties are half of the control line.**
-  - The rise in the control states after 2010 matches the national shift to heroin and
-    fentanyl deaths, so part of the gap is the controls getting worse, not only Florida improving.
+    year, so the control line uses reporting counties in Rhode Island and Pennsylvania,
+    weighted by population.
 
 ### 3. Washington shipments: difference-in-differences
 
@@ -64,7 +79,7 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
   small and in the same direction for both, so there is no clear policy effect.
 - **Careful:** Washington stopped rising around two years before the rule & pre-trends are not parallel, which weakens the comparison.
 
-### 4. Washington deaths: difference-in-differences
+### 4. Washington deaths in the historical D1-only sample
 
 `did_WA_unintentional_overdose_death_rate.png`
 
@@ -79,7 +94,7 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
 `controls_actual_window_FL_mme_per_capita.png`, `controls_actual_window_FL_unintentional_overdose_death_rate.png`,
 `controls_actual_window_WA_mme_per_capita.png`, `controls_actual_window_WA_unintentional_overdose_death_rate.png`
 
-- **Caption:**   and each of its control states, per-person levels, <window></window>.
+- **Caption:** The treated state and each of its comparison states over the study window.
 - **Shows:** each control state separately, so readers can see which state drives the pooled control line.
 - **Takeaways:**
   - **FL shipments:** Florida had the highest level and is the only state that drops after 2010.
@@ -101,7 +116,7 @@ Files are named `<type>_<STATE>_<outcome>.png`, with outcome `mme_per_capita` (s
 | State trends, relative | `controls_relative_window_<ST>_<outcome>.png`          | Checks parallel pre-trends: do states change at the same pace before the policy? |
 | Longer history         | `controls_actual_long_*`, `controls_relative_long_*` | Same plots from 2006, for a longer pre-period                                    |
 | Drug types             | `drugs_<ST>.png`                                       | Shipments per person by drug, treated state (top row) and its controls           |
-| Without buprenorphine  | `did_<ST>_mme_per_capita_no_bup.png`                   | Does the shipment result hold for pain opioids only?                             |
+| Without buprenorphine  | `did_<ST>_mme_per_capita_no_bup.png`                   | Does the shipment result hold after excluding buprenorphine?                    |
 | Maps                   | `map_before_after_mme_per_capita_<ST>.png`             | County shipments before vs. after, and % change                                  |
 
 Notes for the appendix figures:
@@ -112,7 +127,7 @@ Notes for the appendix figures:
   D1 rate starts very low and only a few counties report, so small changes look large.
 - **WA relative shipments:** Washington flattens from 2010 while CA, MT and MN keep rising until
   2012. Pre-trends are not parallel. One possible reason is that Washington's prescribing law passed
-  in 2010, and the rules took effect in 2012; verify before putting this in the memo.
+  in 2010, with the main professional rules studied here taking effect in 2012.
 - **WA relative deaths:** noisy; Montana has a gap in 2011 (suppressed) and swings widely.
 - **Drug types, FL:** Florida's rise and drop is almost all **oxycodone** (about 330 mg per person
   in 2006, 970 in 2010, 290 by 2013); other drugs stay roughly flat. This fits the pill-mill story.
@@ -139,9 +154,8 @@ Notes for the appendix figures:
 
 The control line has to combine three states. There are two ways to weight them, and each causes a problem:
 
-- **Population weights** (every person counts the same): the largest state dominates.
-  California was about 94% of Washington's control line, and Pennsylvania about 65% of Florida's.
-  The "control group" was nearly one state.
+- **Population weights** (every person counts the same): the largest states contribute most.
+  California carries the most weight for Washington, and Pennsylvania for Florida.
 - **Equal state weights** (each state counts one third): no state dominates, but small states
   count as much as large ones. Rhode Island (5 counties, about 1 million people) counts as much
   as Pennsylvania (67 counties, about 13 million).
@@ -156,10 +170,10 @@ person counts the same, and each line equals the group's total divided by its to
 **The cost:** large states dominate the control lines (California for Washington, Pennsylvania
 for Florida), so results lean on those states. The setting is `WEIGHTING` in `plots.py`.
 
-### Unintentional overdose deaths (D1), not all overdose deaths
+### Unintentional overdose deaths in the historical D1-only plots
 
 The source splits overdose deaths by intent: unintentional (D1), suicide (D2), homicide (D3)
-and undetermined (D4). We use **unintentional** deaths because:
+and undetermined (D4). The earlier plots used **unintentional** deaths because:
 
 - The policies target the supply of prescription opioids. Accidental overdoses are the
   deaths most directly linked to supply. Suicides and homicides depend on many other factors.
@@ -171,11 +185,11 @@ and undetermined (D4). We use **unintentional** deaths because:
 100,000 vs. 12 to 14 in the other states). See the intent table in
 `30-Exported_Files/data_quality_report.md`. Also, D1 covers all drugs, not only opioids.
 
-### Suppressed death counts: no filling in
+### Suppressed counts in the historical D1-only plots
 
 CDC hides counts below 10. Filling them with 0, 10, or an average would invent data, and
-the assignment rules out those fixes. **We keep only counties that report a count in every
-year of the window** (a balanced sample), so the average doesn't jump when counties drop in and out.
+the earlier analysis kept **only counties that reported a count in every year
+of the window**. This held county membership constant.
 
 **The cost:** small counties drop out. The death results describe mostly large counties.
 Each death figure's footnote lists how many counties and what share of the population remain.
@@ -188,30 +202,27 @@ shipment trend, after removing states with overlapping opioid policies.
 
 | State             | Concern                                                                                                                                                              |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rhode Island (FL) | Very small (5 counties, about 1 million people) vs. Florida (67 counties, about 19 million); a third of the shipment control line and half of the death control line |
-| Maryland (FL)     | D1 death rate far too low (intent coding); no counties in the death comparison                                                                                       |
-| Montana (WA)      | Small counties suppressed in most years; some counties have no shipments. **Likely to be replaced.**                                                           |
+| Rhode Island (FL) | Very small (5 counties, about 1 million people) vs. Florida (67 counties, about 19 million); little weight in the comparison line |
+| Maryland (FL)     | No counties qualify for the historical D1 fixed sample. All counties are included under the final D1 + D4 bounds. |
+| Montana (WA)      | Counts from small counties are often suppressed. Montana remains in the final comparison. |
 | California (WA)   | Updated prescribing guidelines in 2014, inside Washington's window                                                                                                   |
 | Minnesota (WA)    | Started a prescribing improvement program in 2015, the last year of the window; replaced Hawaii (similar fit, many more counties and reported deaths)                |
 
 ### Actual vs. relative trend plots
 
-Actual levels (memo) are easiest for a stakeholder to read. But states start at different levels, so lines that look far apart can still be changing at the same pace. Relative plots (appendix) divide each state by its own pre-policy average to show exactly: whether pre-trends are parallel, which is the main assumption of difference-in  cfrdifferences.
+Actual levels are easiest for a stakeholder to read. States that start at different levels can still change at similar rates. The exploratory relative plots divide each state by its pre-policy average to make those trends easier to compare.
 
 ### Shipments include addiction-treatment drugs
 
 Total MME adds up every opioid, including **buprenorphine** (and methadone, which is used both for
 pain and for addiction treatment). Buprenorphine shipments grew fast in most control states,
 which pushes the control line up after 2010 for reasons unrelated to pain prescribing. Rhode Island
-is the most affected, and it is a third of Florida's control line. Ask Royce how MME is computed
-for buprenorphine in the drug file; a high conversion factor would make this larger.
+shows a particularly large increase. The analysis uses the MME amounts supplied with the ARCOS records.
 
-### To do before the final report: drug-type calculations
+### Drug-specific checks in the final memo
 
-- Rerun the shipments DiD with **pain opioids only** (without buprenorphine, and a version also
-  without methadone), to see whether the Florida gap holds and whether Washington changes.
-- Compare oxycodone alone, treated vs. controls, since it drives Florida's change.
-- Update the takeaways above if the results change.
+- Figure A5 checks whether the shipment pattern persists after excluding buprenorphine.
+- Figures A3 and A4 show shipments by drug, including oxycodone’s contribution in Florida.
 
 ### Other limits to mention
 

@@ -10,6 +10,19 @@ using one row per **county-year** (2006–2015).
 
 Team: Royce Zhang, Laura Perkins, Tiye Ngachoko
 
+## Final report and review materials
+
+[Final report (PDF)](90-Writeups/Opioid_Policy_Memo_Final.pdf) · [Editable report (Word)](90-Writeups/Opioid_Policy_Memo_Final.docx)
+
+The final analysis uses full-county mortality bounds and combines unintentional and
+undetermined-intent drug-overdose deaths in every state.
+
+- [Methodological decisions and sensitivity checks](90-Writeups/Methodological_Decisions.md)
+- [WONDER benchmark and suppression-method comparison](90-Writeups/Method_Comparison.md) · [Results CSV](30-Exported_Files/20-Models/suppression_method_comparison.csv)
+- [Mortality sensitivity results](30-Exported_Files/20-Models/mortality_sensitivity_results.csv)
+- [Figures and figure guide](30-Exported_Files/figures/FIGURES.md)
+- [Reproduction commands and model definitions](90-Writeups/did_models.md)
+
 ## Repository layout
 
 | Folder                 | Contents                                                                                                                            |
@@ -18,7 +31,7 @@ Team: Royce Zhang, Laura Perkins, Tiye Ngachoko
 | `10-Clean_Data/`     | Cleaned and merged Parquet files (tracked with Git LFS)                                                                             |
 | `20-Python_Code/`    | All scripts; options and details are in the comment at the top of each file                                                         |
 | `30-Exported_Files/` | Data quality report and figures                                                                                                     |
-| `90-Writeups/`       | Backwards design and report drafts                                                                                                  |
+| `90-Writeups/`       | Final report, methods, and backwards design                                                                                          |
 | `data_dictionary.md` | Every column in the merged panel: units, source, meaning of missing values                                                          |
 
 ## Data
@@ -58,8 +71,21 @@ pip install -r requirements.txt
 git lfs pull                                   # get the Parquet files
 ```
 
-Steps 1–4 rebuild the clean data and only need to be run if a source changes.
-The clean files are already in `10-Clean_Data/`.
+To reproduce the final estimates, sensitivity checks, and figures from the supplied
+clean county panel, run these commands:
+
+```bash
+python 20-Python_Code/validate_data.py
+python 20-Python_Code/30-diff-in-diff-models.py
+python 20-Python_Code/mortality_analysis.py
+python 20-Python_Code/validate_suppression_methods.py
+python 20-Python_Code/plot_mortality.py
+python 20-Python_Code/plots.py
+```
+
+The original course mortality extracts are supplied separately. Use `--source-dir`
+with either mortality analysis script to verify the archived counts against those
+extracts. The commands below rebuild the clean data if a source changes.
 
 ```bash
 # 1. covariates
@@ -85,7 +111,7 @@ What each figure shows, which go in the memo vs. the appendix, and the caveats b
 
 ## Study design
 
-*Still being decided -- update as the team settles each item.*
+The specifications below describe the final memo.
 
 | Treated | Year of intervention | Window     | Control states |
 | ------- | -------------------- | ---------- | -------------- |
@@ -96,15 +122,16 @@ In the figures, counties are weighted by population, so every person counts the 
 (changed from equal state weights after rough-draft feedback). Large states (California,
 Pennsylvania) carry most of the weight in their control lines.
 
-**Montana will likely be replaced:** its small counties are suppressed in most years, so it
-contributes almost nothing to Washington's death comparison.
+Montana remains in Washington's primary comparison. Omitted death counts widen its mortality
+range, especially in counties with small populations.
 
 **Rhode Island is small compared with Florida:** 5 counties and about 1 million people,
 versus Florida's 67 counties and about 19 million. With population weights it now carries
 little weight in Florida's control line.
 
-- Death outcome: unintentional drug overdose deaths per 100,000 (D1), using only counties
-  with a reported count in every year of the window. Suppressed counts are not filled in.
+- Death outcome: unintentional and undetermined-intent drug-overdose deaths (D1 + D4) per
+  100,000. All counties are included and each omitted category contributes a 0–9 count range.
+  See [mortality methods and reproducing the results](90-Writeups/did_models.md).
 - Florida passed follow-up measures in 2011 (statewide raids, mandated dispenser reporting) and
   2012 (wholesale distribution rules), inside its window.
 - Washington already had a 2007 prescribing guideline, so its pre-period is not policy-free.
@@ -137,13 +164,12 @@ Notes for the report: Minnesota authorized a prescribing improvement program in 
 
 ## Limitations
 
-*To be completed.* Known so far:
-
-- Death counts below 10 are suppressed in the source; no imputation is done.
-- Maryland's unintentional (D1) death rate looks unusually low, likely because many of its
-  overdose deaths were coded as undetermined intent; see the data quality report.
+- Mortality ranges allow declines and increases in either case. Alternative point estimates
+  depend on county reporting or imputation assumptions.
+- The primary comparison retains Maryland and uses the same combined outcome in all states
+  to reduce sensitivity to differences in the two intent classifications.
 - California updated its opioid prescribing guidelines in 2014, inside Washington's 2009–2015
-  window. It is kept as a control in this draft; results for WA should be read with that in mind.
+  window. California remains in the comparison group, so the guidance change complicates interpretation.
 - Several small Montana counties have no recorded shipments in some or all years
   (see the data quality report). Since ARCOS records every shipment, the figures count these
   county-years as zero shipments rather than missing.
