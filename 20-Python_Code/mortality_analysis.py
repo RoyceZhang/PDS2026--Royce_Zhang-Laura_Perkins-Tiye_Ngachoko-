@@ -23,10 +23,18 @@ MODEL_TERMS = {
 }
 
 
-def load_counts(source):
+def load_counts(source=None):
     columns = [D1, D4]
     keys = ["fips", "state", "year", "population"]
     panel = pd.read_parquet(DATA, columns=[*keys, *columns])
+    if panel.duplicated(["fips", "year"]).any() or not panel["population"].gt(0).all():
+        raise ValueError("Invalid county-year population roster")
+    for col in columns:
+        if (panel[col].dropna() <= SUPPRESSED_MAX).any():
+            raise ValueError(f"Unexpected released small count for {col}")
+    if source is None:
+        return panel
+
     for year in range(2006, 2016):
         path = source / f"Underlying Cause of Death, {year}.txt"
         footer = path.read_text(encoding="utf-8").split('"Query Parameters:"')[-1].split('"Help:')[0]
@@ -37,12 +45,10 @@ def load_counts(source):
     raw, _, _ = clean_mortality(source, panel)
     checked = panel.merge(raw[["fips", "year", *columns]], on=["fips", "year"], validate="one_to_one",
                           suffixes=("_archived", ""))
-    if len(checked) != len(panel) or not checked["population"].gt(0).all():
+    if len(checked) != len(panel):
         raise ValueError("Invalid county-year population roster")
     for col in columns:
         observed = checked[col].astype(float)
-        if (observed.dropna() <= SUPPRESSED_MAX).any():
-            raise ValueError(f"Unexpected released small count for {col}")
         pd.testing.assert_series_equal(observed, checked[col + "_archived"].astype(float), check_names=False)
     return checked[[*keys, *columns]]
 
@@ -258,7 +264,7 @@ def run(panel, out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, required=True, help="Original WONDER TXT extract directory")
+    parser.add_argument("--source-dir", type=Path, help="Verify against original WONDER TXT extracts. Defaults to the archived panel.")
     parser.add_argument("--output-dir", type=Path, default=OUT)
     args = parser.parse_args()
     run(load_counts(args.source_dir), args.output_dir)

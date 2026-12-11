@@ -203,7 +203,7 @@ def main(source, benchmark, out, figure):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, required=True)
+    parser.add_argument("--source-dir", type=Path, help="Verify against original WONDER TXT extracts. Defaults to the archived panel.")
     parser.add_argument("--benchmark", type=Path, default=STATE_BENCHMARK)
     parser.add_argument("--output-dir", type=Path, default=OUT)
     parser.add_argument("--figure", type=Path,

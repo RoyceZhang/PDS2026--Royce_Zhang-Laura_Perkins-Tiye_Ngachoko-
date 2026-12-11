@@ -30,13 +30,14 @@ For the memo's primary mortality results, run these commands from the repo
 root after `git lfs pull` and `pip install -r requirements.txt`:
 
 ```sh
-python 20-Python_Code/mortality_analysis.py --source-dir /path/to/US_VitalStatistics
-python 20-Python_Code/validate_suppression_methods.py --source-dir /path/to/US_VitalStatistics
+python 20-Python_Code/mortality_analysis.py
+python 20-Python_Code/validate_suppression_methods.py
 python 20-Python_Code/plot_mortality.py
 ```
 
-The original WONDER text files are supplied separately from the repo. The
-script checks the export settings and reproduces the released D1 and D4 counts
+The commands use the verified Git LFS county panel. The original WONDER text files
+are supplied separately. Pass `--source-dir /path/to/US_VitalStatistics` to either
+analysis script to check the export settings and confirm the released D1 and D4 counts
 on the Census roster. The primary outcome sums unintentional and undetermined
 drug-overdose deaths in every state. Each omitted category count is bounded
 independently from 0 to 9. The two linear regression specifications below are

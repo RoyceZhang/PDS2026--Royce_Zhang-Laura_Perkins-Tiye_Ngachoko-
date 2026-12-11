@@ -1,6 +1,6 @@
 # Comparing methods for withheld overdose deaths
 
-**Recommended final county specification, pending group approval.** Retain all counties, combine unintentional (D1) and undetermined-intent (D4) drug-overdose deaths uniformly, and propagate 0–9 count intervals. Use separately published state totals as an aggregate check and reported-state-rate imputation as a sensitivity analysis.
+**Final county specification.** Retain all counties, combine unintentional (D1) and undetermined-intent (D4) drug-overdose deaths uniformly, and propagate 0–9 count intervals. Use separately published state totals as an aggregate check and reported-state-rate imputation as a sensitivity analysis.
 
 ## What we compared
 
@@ -55,9 +55,11 @@ All contrasts are in deaths per 100,000 residents. The pooled fallback’s count
 With the project requirements and Git LFS data installed, run from the repository root:
 
 ```sh
-python 20-Python_Code/mortality_analysis.py --source-dir /path/to/US_VitalStatistics
-python 20-Python_Code/validate_suppression_methods.py --source-dir /path/to/US_VitalStatistics
+python 20-Python_Code/mortality_analysis.py
+python 20-Python_Code/validate_suppression_methods.py
 python 20-Python_Code/plot_mortality.py
 ```
+
+These commands use the verified Git LFS panel. Add `--source-dir /path/to/US_VitalStatistics` to either analysis script to check its released counts against the original course extracts.
 
 `suppression_method_comparison.csv` contains `holdout`, `observed_support`, `state_year`, `benchmark_summary`, and `benchmark_contrast` sections. `mortality_sensitivity_results.csv` contains the complete county model outputs. The comparison figure uses the study denominators and contains state-level benchmark points only.

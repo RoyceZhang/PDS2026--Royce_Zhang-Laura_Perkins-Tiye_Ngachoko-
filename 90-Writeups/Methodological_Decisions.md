@@ -1,8 +1,8 @@
-# Methodological decisions for group review
+# Methodological decisions
 
-**Proposed primary analysis.** Use all counties in the eight study states. Measure drug-overdose mortality as unintentional plus undetermined intent in every state, retain Maryland, and report bounds for withheld counts. The specification was chosen for coverage and comparability. Estimates under additional assumptions remain sensitivity results.
+**Primary analysis.** Use all counties in the eight study states. Measure drug-overdose mortality as unintentional plus undetermined intent in every state, retain Maryland, and report bounds for withheld counts. The specification was chosen for coverage and comparability. Estimates under additional assumptions remain sensitivity results.
 
-[The subsequent method comparison](Method_Comparison.md) tests that choice against Laura’s state-rate imputation and separately published CDC WONDER state totals. It recommends keeping the bounds as the primary county specification.
+[The method comparison](Method_Comparison.md) evaluates the bounds against Laura’s state-rate imputation and separately published CDC WONDER state totals.
 
 ## Suppressed county counts
 

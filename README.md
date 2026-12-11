@@ -10,16 +10,18 @@ using one row per **county-year** (2006–2015).
 
 Team: Royce Zhang, Laura Perkins, Tiye Ngachoko
 
-## Final memo candidate for group review
+## Final report and review materials
 
-[Open the final Word report](90-Writeups/Opioid_Policy_Memo_Final.docx).
-The full-county mortality bounds and the common unintentional-plus-undetermined
-definition are **proposed final specifications pending group approval**.
+[Final report (PDF)](90-Writeups/Opioid_Policy_Memo_Final.pdf) · [Editable report (Word)](90-Writeups/Opioid_Policy_Memo_Final.docx)
+
+The final analysis uses full-county mortality bounds and combines unintentional and
+undetermined-intent drug-overdose deaths in every state.
 
 - [Methodological decisions and sensitivity checks](90-Writeups/Methodological_Decisions.md)
-- [WONDER benchmark and suppression-method comparison](90-Writeups/Method_Comparison.md)
-- [Reproduction commands and model definitions](90-Writeups/did_models.md)
+- [WONDER benchmark and suppression-method comparison](90-Writeups/Method_Comparison.md) · [Results CSV](30-Exported_Files/20-Models/suppression_method_comparison.csv)
 - [Mortality sensitivity results](30-Exported_Files/20-Models/mortality_sensitivity_results.csv)
+- [Figures and figure guide](30-Exported_Files/figures/FIGURES.md)
+- [Reproduction commands and model definitions](90-Writeups/did_models.md)
 
 ## Repository layout
 
@@ -29,7 +31,7 @@ definition are **proposed final specifications pending group approval**.
 | `10-Clean_Data/`     | Cleaned and merged Parquet files (tracked with Git LFS)                                                                             |
 | `20-Python_Code/`    | All scripts; options and details are in the comment at the top of each file                                                         |
 | `30-Exported_Files/` | Data quality report and figures                                                                                                     |
-| `90-Writeups/`       | Backwards design and report drafts                                                                                                  |
+| `90-Writeups/`       | Final report, methods, and backwards design                                                                                          |
 | `data_dictionary.md` | Every column in the merged panel: units, source, meaning of missing values                                                          |
 
 ## Data
@@ -69,8 +71,21 @@ pip install -r requirements.txt
 git lfs pull                                   # get the Parquet files
 ```
 
-Steps 1–4 rebuild the clean data and only need to be run if a source changes.
-The clean files are already in `10-Clean_Data/`.
+To reproduce the final estimates, sensitivity checks, and figures from the supplied
+clean county panel, run these commands:
+
+```bash
+python 20-Python_Code/validate_data.py
+python 20-Python_Code/30-diff-in-diff-models.py
+python 20-Python_Code/mortality_analysis.py
+python 20-Python_Code/validate_suppression_methods.py
+python 20-Python_Code/plot_mortality.py
+python 20-Python_Code/plots.py
+```
+
+The original course mortality extracts are supplied separately. Use `--source-dir`
+with either mortality analysis script to verify the archived counts against those
+extracts. The commands below rebuild the clean data if a source changes.
 
 ```bash
 # 1. covariates
@@ -96,7 +111,7 @@ What each figure shows, which go in the memo vs. the appendix, and the caveats b
 
 ## Study design
 
-The specifications below describe the final memo candidate for group review.
+The specifications below describe the final memo.
 
 | Treated | Year of intervention | Window     | Control states |
 | ------- | -------------------- | ---------- | -------------- |
@@ -154,7 +169,7 @@ Notes for the report: Minnesota authorized a prescribing improvement program in 
 - The primary comparison retains Maryland and uses the same combined outcome in all states
   to reduce sensitivity to differences in the two intent classifications.
 - California updated its opioid prescribing guidelines in 2014, inside Washington's 2009–2015
-  window. It is kept as a control in this draft; results for WA should be read with that in mind.
+  window. California remains in the comparison group, so the guidance change complicates interpretation.
 - Several small Montana counties have no recorded shipments in some or all years
   (see the data quality report). Since ARCOS records every shipment, the figures count these
   county-years as zero shipments rather than missing.
