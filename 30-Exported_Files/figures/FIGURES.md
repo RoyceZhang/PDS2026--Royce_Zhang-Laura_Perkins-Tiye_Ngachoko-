@@ -10,6 +10,11 @@ county appears in the denominator, including Maryland and Montana.
 The D1-only plots documented below are retained for review of the old
 specification. The shipment figures below are still used in the memo.
 
+`mortality/suppression_methods.png` is Figure B1. It compares the annual
+county bounds with the state-rate fill and published state totals, using the
+same denominators for all series. Regenerate it with
+`20-Python_Code/validate_suppression_methods.py`.
+
 What each figure shows, a suggested caption, what it tells us, and what to be careful about.
 Figures are made by `20-Python_Code/plots.py` and `20-Python_Code/maps.py`; rerun them after any
 data or design change and update this guide if a result changes.

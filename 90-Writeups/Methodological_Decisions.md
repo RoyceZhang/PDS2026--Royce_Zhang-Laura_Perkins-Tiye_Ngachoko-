@@ -2,6 +2,8 @@
 
 **Proposed primary analysis.** Use all counties in the eight study states. Measure drug-overdose mortality as unintentional plus undetermined intent in every state, retain Maryland, and report bounds for withheld counts. The specification was chosen for coverage and comparability. Estimates under additional assumptions remain sensitivity results.
 
+[The subsequent method comparison](Method_Comparison.md) tests that choice against Laura’s state-rate imputation and separately published CDC WONDER state totals. It recommends keeping the bounds as the primary county specification.
+
 ## Suppressed county counts
 
 The course files are CDC WONDER exports from the 1999–2017 Underlying Cause of Death database, downloaded October 1, 2019. The 2006–2015 files all group by county, year, and drug/alcohol-induced cause. Their footers show that totals, zero values, and suppressed results were disabled. The 2019 documentation applies suppression to subnational figures of zero through nine. Each omitted category count is therefore allowed to take any integer from 0 to 9. Released counts are used as recorded. The population roster includes 35 county-years with no released record in any cause category. The nationwide query and small-count rule support including those years in the same interval analysis. [CDC WONDER 2019 documentation](https://downloads.regulations.gov/EPA-HQ-OW-2017-0300-0403/content.pdf#page=1), [CDC WONDER mortality documentation](https://wonder.cdc.gov/wonder/help/ucd.html).

@@ -14,6 +14,7 @@ models = import_module("30-diff-in-diff-models")
 OUT = REPO / "30-Exported_Files" / "20-Models"
 D1, D4 = CAUSES["D1"], CAUSES["D4"]
 SUPPRESSED_MAX = 9
+INTERVAL_METHODS = {"bounds", "state_rate_partial"}
 N_DRAWS = 200
 SEED = 20261210
 MODEL_TERMS = {
@@ -23,7 +24,9 @@ MODEL_TERMS = {
 
 
 def load_counts(source):
-    panel = pd.read_parquet(DATA, columns=["fips", "state", "year", "population", D1, D4])
+    columns = [D1, D4]
+    keys = ["fips", "state", "year", "population"]
+    panel = pd.read_parquet(DATA, columns=[*keys, *columns])
     for year in range(2006, 2016):
         path = source / f"Underlying Cause of Death, {year}.txt"
         footer = path.read_text(encoding="utf-8").split('"Query Parameters:"')[-1].split('"Help:')[0]
@@ -32,16 +35,36 @@ def load_counts(source):
         if set(footer.strip().splitlines()) - {'"---"', ""} != settings:
             raise ValueError(f"Unexpected WONDER query parameters in {path.name}")
     raw, _, _ = clean_mortality(source, panel)
-    checked = panel.merge(raw[["fips", "year", D1, D4]], on=["fips", "year"], validate="one_to_one",
+    checked = panel.merge(raw[["fips", "year", *columns]], on=["fips", "year"], validate="one_to_one",
                           suffixes=("_archived", ""))
     if len(checked) != len(panel) or not checked["population"].gt(0).all():
         raise ValueError("Invalid county-year population roster")
-    for col in (D1, D4):
+    for col in columns:
         observed = checked[col].astype(float)
         if (observed.dropna() <= SUPPRESSED_MAX).any():
             raise ValueError(f"Unexpected released small count for {col}")
         pd.testing.assert_series_equal(observed, checked[col + "_archived"].astype(float), check_names=False)
-    return checked[["fips", "state", "year", "population", D1, D4]]
+    return checked[[*keys, *columns]]
+
+
+def intent_cells(frame, columns):
+    return frame[["fips", "state", "year", "population", *columns]].melt(
+        id_vars=["fips", "state", "year", "population"], var_name="intent",
+        value_name="deaths", ignore_index=False,
+    ).astype({"deaths": "float64"})
+
+
+def state_rate_predictions(cells, cutoff=10, pooled_fallback=False):
+    """Laura's formula, separately for each intent. Empty groups have no prediction."""
+    data = cells.assign(donor_population=cells["population"].where(cells["deaths"].notna()))
+    keys = ["state", "intent"]
+    totals = data.groupby([*keys, "year"])[["deaths", "donor_population"]].transform("sum", min_count=1)
+    rate = totals["deaths"] / totals["donor_population"]
+    if pooled_fallback:
+        pooled = data.groupby(keys)[["deaths", "donor_population"]].transform("sum", min_count=1)
+        rate = rate.fillna(pooled["deaths"] / pooled["donor_population"])
+    expected = rate * cells["population"]
+    return np.floor(expected).clip(0, cutoff - 1), expected
 
 
 def endpoints(frame, columns):
@@ -102,14 +125,14 @@ def regression(frame, model, mode, lo, hi, draws):
     labels, contrasts = linear_parameters(fit, model)
     if fit.model.rank < len(fit.params):
         return [dict(term=t, status="rank deficient") for t in labels]
-    if mode in {"available", "fixed"}:
+    if mode in {"available", "fixed", "state_rate_pooled"}:
         tests = fit.t_test(contrasts)
         return [dict(term=t, estimate=v, ci_lower=l, ci_upper=h, p_value=p)
                 for t, v, (l, h), p in zip(labels, tests.effect, tests.conf_int(), tests.pvalue)]
     x, w = fit.model.exog, fit.model.weights
     coef_map = (np.asarray(fit.normalized_cov_params) @ x.T) * w
     influence = contrasts @ coef_map
-    if mode == "bounds":
+    if mode in INTERVAL_METHODS:
         lower, upper = extrema(influence, lo, hi)
         return [dict(term=t, lower=l, upper=h) for t, l, h in zip(labels, lower, upper)]
     beta = coef_map @ draws
@@ -145,6 +168,16 @@ def outcome_sample(frame, columns, mode):
     hi = lo + SUPPRESSED_MAX * counts["omitted"].to_numpy() * pop_scale
     d["mortality_rate"] = lo
     draws = None
+    if mode in {"state_rate_partial", "state_rate_pooled"}:
+        cells = intent_cells(d, columns)
+        predictions, _ = state_rate_predictions(cells, pooled_fallback=mode == "state_rate_pooled")
+        fill = cells["deaths"].fillna(predictions)
+        if mode == "state_rate_pooled" and fill.isna().any():
+            raise ValueError("The pooled fallback requires a released count for each state and intent.")
+        grouped = fill.groupby(level=0)
+        lo = grouped.sum().reindex(d.index).to_numpy() * pop_scale
+        hi = lo + fill.isna().groupby(level=0).sum().reindex(d.index).to_numpy() * SUPPRESSED_MAX * pop_scale
+        d["mortality_rate"] = lo
     if mode == "uniform_imputed":
         rng = np.random.default_rng(SEED)
         draws = np.repeat(lo[:, None], N_DRAWS, axis=1)
@@ -169,14 +202,18 @@ def fit_scenario(frame, columns, mode, policy):
             result = regression(d, model, mode, lo, hi, draws)
         rows.extend(dict(analysis=model, **info, **row) for row in result)
     window = frame[frame["year"].between(*policy["window"])]
-    main, counts, lo, hi, _ = outcome_sample(window, columns, mode)
+    if mode == "state_rate_pooled":
+        # Use the same full study-period donor pool in the plot window and the regression.
+        main = d.loc[window.index]
+    else:
+        main, counts, lo, hi, _ = outcome_sample(window, columns, mode)
     result = dict(analysis="annual_gap_change", term="post_minus_pre",
                   **coverage(main, counts.loc[main.index, "omitted"].eq(0)))
     if len(main.groupby(["year", "policy_state"])) != 2 * (policy["window"][1] - policy["window"][0] + 1):
         result["status"] = "missing annual group"
     else:
         weight = weights_for_change(main)
-        if mode == "bounds":
+        if mode in INTERVAL_METHODS:
             result["lower"], result["upper"] = extrema(weight, lo, hi)
         else:
             result["estimate"] = weight @ main["mortality_rate"].to_numpy()
@@ -208,7 +245,8 @@ def run(panel, out):
         for endpoint, columns in [("D1", [D1]), ("D1+D4", [D1, D4])]:
             for keep_md in ([True, False] if treated == "FL" else [True]):
                 use = design if keep_md else design[design["state"].ne("MD")]
-                for mode in ("bounds", "uniform_imputed", "available", "fixed"):
+                for mode in ("bounds", "state_rate_partial", "state_rate_pooled",
+                             "uniform_imputed", "available", "fixed"):
                     for result in fit_scenario(use, columns, mode, policy):
                         results.append(dict(case=treated, endpoint=endpoint, method=mode,
                                             comparison_states=",".join(s for s in policy["controls"]

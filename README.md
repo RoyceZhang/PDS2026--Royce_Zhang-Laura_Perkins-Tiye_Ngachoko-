@@ -17,6 +17,7 @@ The full-county mortality bounds and the common unintentional-plus-undetermined
 definition are **proposed final specifications pending group approval**.
 
 - [Methodological decisions and sensitivity checks](90-Writeups/Methodological_Decisions.md)
+- [WONDER benchmark and suppression-method comparison](90-Writeups/Method_Comparison.md)
 - [Reproduction commands and model definitions](90-Writeups/did_models.md)
 - [Mortality sensitivity results](30-Exported_Files/20-Models/mortality_sensitivity_results.csv)
 

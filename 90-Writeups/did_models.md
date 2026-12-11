@@ -31,6 +31,7 @@ root after `git lfs pull` and `pip install -r requirements.txt`:
 
 ```sh
 python 20-Python_Code/mortality_analysis.py --source-dir /path/to/US_VitalStatistics
+python 20-Python_Code/validate_suppression_methods.py --source-dir /path/to/US_VitalStatistics
 python 20-Python_Code/plot_mortality.py
 ```
 
@@ -56,6 +57,12 @@ intervals are conditional on the imputation model and county clustering.
 The primary bounds quantify missing-count uncertainty rather than sampling
 uncertainty. The annual bounds and coverage tables supply the report figures
 and describe the sample's population coverage.
+
+The `state_rate_partial` rows plug in Laura’s same-state, same-year rate
+where it exists and retain count bounds for empty donor groups.
+`state_rate_pooled` uses an across-year rate to complete those groups. See
+[the empirical comparison](Method_Comparison.md) for the holdouts, separate
+WONDER state totals, and the interpretation of conditional regression intervals.
 
 ## Existing D1 model and shared regression design
 
